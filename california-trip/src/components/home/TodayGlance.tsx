@@ -5,13 +5,14 @@ import { useRows, useTripCtx, useTripToday } from "@/lib/tripContext";
 import { caToDate, heDate } from "@/lib/time";
 import { wazeUrl } from "@/lib/places";
 import Icon from "../app/Icon";
+import EnName from "../app/EnName";
 import type { Activity } from "../views/PlanView";
 import { prefsOf } from "@/lib/tripContext";
 import { useOrigin, useShabbat, useWeather } from "@/lib/context";
 import { nextStep, rank } from "@/lib/recommend";
 import { useEffect, useState } from "react";
 
-type Day = { id: string; lodging?: string; lodgingAddress?: string; lat?: number; lng?: number };
+type Day = { id: string; lodging?: string; lodgingAddress?: string; lodgingEn?: string | null; lat?: number; lng?: number };
 type Expense = { id: string; date: string; amount: number };
 type Item = { id: string; checked?: boolean };
 
@@ -59,6 +60,7 @@ export default function TodayGlance() {
             {weather && <span className="next-wx">{weather.temp}° · {weather.label}</span>}
           </div>
           <strong className="next-title">{step.title}</strong>
+          {step.spot ? <EnName en={step.spot.titleEn} /> : step.plan ? <EnName place={{ name: step.plan.title, nameEn: (step.plan as Activity).placeEn, lat: step.plan.lat, lng: step.plan.lng, address: step.plan.address }} /> : null}
           <p className="next-text">{step.text}</p>
           <div className="act-actions">
             {stepWaze && step.tone !== "shabbat" && step.tone !== "rest" && (
@@ -72,7 +74,7 @@ export default function TodayGlance() {
             <span className="today-ic"><Icon name="route" /></span>
             <div className="today-main">
               <span className="today-label">הבא בתור</span>
-              {next ? <strong>{next.time} · {next.title}</strong> : <strong className="today-empty">אין עוד פעילויות להיום</strong>}
+              {next ? <><strong>{next.time} · {next.title}</strong><EnName className="en-name--sm" place={{ name: next.title, nameEn: next.placeEn, lat: next.lat, lng: next.lng, address: next.address }} /></> : <strong className="today-empty">אין עוד פעילויות להיום</strong>}
             </div>
             {nextWaze ? (
               <a className="chip-btn chip-btn--waze" href={nextWaze} target="_blank" rel="noopener noreferrer"><Icon name="waze" />Waze</a>
@@ -85,7 +87,7 @@ export default function TodayGlance() {
           <span className="today-ic"><Icon name="home" /></span>
           <div className="today-main">
             <span className="today-label">ישנים הלילה</span>
-            {sleep?.lodging ? <strong>{sleep.lodging}</strong> : <strong className="today-empty">עוד לא נקבע</strong>}
+            {sleep?.lodging ? <><strong>{sleep.lodging}</strong><EnName className="en-name--sm" place={{ name: sleep.lodging, nameEn: sleep.lodgingEn, lat: sleep.lat, lng: sleep.lng, address: sleep.lodgingAddress }} /></> : <strong className="today-empty">עוד לא נקבע</strong>}
           </div>
           {sleepWaze ? (
             <a className="chip-btn chip-btn--waze" href={sleepWaze} target="_blank" rel="noopener noreferrer"><Icon name="waze" />Waze</a>

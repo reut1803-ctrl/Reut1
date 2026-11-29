@@ -10,6 +10,7 @@ import { addDays, heDate, caNow } from "@/lib/time";
 import Icon from "../app/Icon";
 import Link from "next/link";
 import PlaceSheet, { SpotImage, type SheetPlace } from "../app/PlaceSheet";
+import EnName from "../app/EnName";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
 type Saved = { id: string };
@@ -34,7 +35,7 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen }: { spot: Spot
         <div className="spot-head">
           <button type="button" className="spot-title" onClick={() => onOpen(spot)}>
             <h3>{spot.name}</h3>
-            {spot.titleEn && <span className="spot-en" dir="ltr">{spot.titleEn}</span>}
+            <EnName en={spot.titleEn} />
           </button>
           <button
             type="button"

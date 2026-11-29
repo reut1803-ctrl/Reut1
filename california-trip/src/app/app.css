@@ -551,3 +551,16 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .pill-btn--saved .icon { fill: currentColor; }
 .sheet-credit { margin: 0; font-size: 12px; color: var(--h-soft); }
 .sheet-credit a { color: inherit; }
+
+/* ---------- השם באנגלית (בכל כרטיסי המקומות) ---------- */
+.en-name {
+  display: block; margin-top: 2px;
+  font-size: 13.5px; font-weight: 600; line-height: 1.35; letter-spacing: 0.01em;
+  color: #55555c; text-align: right; unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+:root[data-night] .en-name { color: #cfc6de; }
+.en-name--sm { font-size: 12.5px; }
+.en-name--lg { font-size: 15px; }
+.spot-en { color: #55555c; }
+:root[data-night] .spot-en { color: #cfc6de; }

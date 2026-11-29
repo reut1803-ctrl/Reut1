@@ -11,7 +11,7 @@ export const maxDuration = 30;
 
 const UA = "CaliforniaShelanuTripApp/1.0 (private family trip planner; https://reut1-k5zj.vercel.app)";
 
-type Place = { name: string; address: string; lat: number; lng: number };
+type Place = { name: string; nameEn?: string | null; address: string; lat: number; lng: number };
 type Poi = Place & { id: string; kind: "kosher" | "jewish" };
 type Bbox = { s: number; w: number; n: number; e: number };
 
@@ -33,10 +33,14 @@ async function withTimeout(url: string, init: RequestInit = {}, ms = 9000) {
 
 async function nominatim(q: string, b?: Bbox): Promise<Place[]> {
   const vb = b ? `&viewbox=${b.w},${b.n},${b.e},${b.s}&bounded=0` : "";
-  const r = await withTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=7&accept-language=he,en&countrycodes=us${vb}&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": UA, Accept: "application/json" } });
+  const r = await withTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=7&namedetails=1&accept-language=he,en&countrycodes=us${vb}&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": UA, Accept: "application/json" } });
   if (!r.ok) throw new Error(`nominatim ${r.status}`);
-  const d = (await r.json()) as { name?: string; display_name: string; lat: string; lon: string }[];
-  return d.map((x) => ({ name: x.name || x.display_name.split(",")[0], address: x.display_name, lat: +x.lat, lng: +x.lon }));
+  const d = (await r.json()) as { name?: string; display_name: string; lat: string; lon: string; namedetails?: Record<string, string> }[];
+  return d.map((x) => ({
+    name: x.name || x.display_name.split(",")[0],
+    nameEn: x.namedetails?.["name:en"] || x.namedetails?.name || null,
+    address: x.display_name, lat: +x.lat, lng: +x.lon,
+  }));
 }
 
 async function photon(q: string, b?: Bbox): Promise<Place[]> {
@@ -49,7 +53,8 @@ async function photon(q: string, b?: Bbox): Promise<Place[]> {
     .map((f) => {
       const p = f.properties;
       const address = [p.name, [p.housenumber, p.street].filter(Boolean).join(" "), p.city, p.state].filter(Boolean).join(", ");
-      return { name: p.name || p.street || p.city || q, address, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+      const name = p.name || p.street || p.city || q;
+      return { name, nameEn: name, address, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
     });
 }
 
@@ -77,7 +82,7 @@ async function area(kind: Poi["kind"], b: Bbox): Promise<Poi[]> {
         if (seen.has(key)) return [];
         seen.add(key);
         const address = [[t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:city"]].filter(Boolean).join(", ");
-        return [{ id: `${el.type}/${el.id}`, name, lat, lng, kind, address }];
+        return [{ id: `${el.type}/${el.id}`, name, nameEn: t["name:en"] || t.name || null, lat, lng, kind, address }];
       });
     } catch (e) { lastErr = e; }
   }

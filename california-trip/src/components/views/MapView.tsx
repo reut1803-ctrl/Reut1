@@ -12,11 +12,13 @@ import { driveHours, formatDrive, useOrigin } from "@/lib/context";
 import { SPOTS } from "@/content/sfGuide";
 import Icon from "../app/Icon";
 import PlaceSheet, { type SheetPlace } from "../app/PlaceSheet";
+import EnName from "../app/EnName";
+import { englishForSave } from "@/lib/names";
 import type { Activity } from "./PlanView";
 import type { Photo } from "./JournalView";
 
 type Cat = "attraction" | "chabad" | "kosher" | "torah" | "candles" | "lodging";
-type SavedPlace = { id: string; name: string; category: Cat; lat: number; lng: number; address?: string; price?: number | null };
+type SavedPlace = { id: string; name: string; nameEn?: string | null; category: Cat; lat: number; lng: number; address?: string; price?: number | null };
 
 const CATS: Record<Cat, { label: string; mark: string; layer: Layer }> = {
   attraction: { label: "אטרקציה", mark: "★", layer: "attractions" },
@@ -75,12 +77,12 @@ function writePrefs(p: MapPrefs) {
 
 /** מה שנבחר במפה — כל סוגי הנקודות מוצגים באותו כרטיס */
 type Sel = {
-  name: string; lat: number; lng: number; label: string;
+  name: string; nameEn?: string | null; lat: number; lng: number; label: string;
   text?: string; address?: string; price?: number | null; photo?: string;
   savedId?: string; canSave?: boolean; spotId?: string;
 };
 
-type Hit = { key: string; name: string; sub: string; lat: number; lng: number; address?: string; local: boolean };
+type Hit = { key: string; name: string; nameEn?: string | null; sub: string; lat: number; lng: number; address?: string; local: boolean };
 
 export default function MapView() {
   const { store } = useTripCtx();
@@ -116,7 +118,7 @@ export default function MapView() {
   const [sheet, setSheet] = useState<SheetPlace | null>(null);
   const openSheet = (x: Sel) => {
     const sp = x.spotId ? SPOTS.find((g) => g.id === x.spotId) : undefined;
-    setSheet({ name: x.name, enName: sp?.titleEn, lat: x.lat, lng: x.lng, spot: sp, label: x.label, address: x.address });
+    setSheet({ name: x.name, enName: sp?.titleEn ?? x.nameEn ?? undefined, lat: x.lat, lng: x.lng, spot: sp, label: x.label, address: x.address });
   };
   const selRef = useRef<HTMLDivElement>(null);
   const [saveCat, setSaveCat] = useState<Cat>("attraction");
@@ -208,7 +210,7 @@ export default function MapView() {
       const c = CATS[p.category] ?? CATS.attraction;
       if (!L_[c.layer] || typeof p.lat !== "number") continue;
       L.marker([p.lat, p.lng], { icon: icon(`pin--${p.category}`, esc(c.mark)), title: p.name })
-        .on("click", () => setSel({ name: p.name, lat: p.lat, lng: p.lng, label: c.label, address: p.address, price: p.price, savedId: p.id }))
+        .on("click", () => setSel({ name: p.name, nameEn: p.nameEn, lat: p.lat, lng: p.lng, label: c.label, address: p.address, price: p.price, savedId: p.id }))
         .addTo(g);
     }
     if (L_.plan) {
@@ -240,7 +242,7 @@ export default function MapView() {
         icon: L.divIcon({ className: "pin-wrap", html: `<span class="pin pin--${p.kind === "kosher" ? "kosher" : "chabad"} pin--found">${p.kind === "kosher" ? "K" : "✡"}</span>`, iconSize: [34, 34], iconAnchor: [17, 34] }),
         title: p.name,
       })
-        .on("click", () => setSel({ name: p.name, lat: p.lat, lng: p.lng, label: p.kind === "kosher" ? "כשר (OpenStreetMap)" : "בית כנסת / חב״ד (OpenStreetMap)", address: p.address, canSave: true }))
+        .on("click", () => setSel({ name: p.name, nameEn: p.nameEn, lat: p.lat, lng: p.lng, label: p.kind === "kosher" ? "כשר (OpenStreetMap)" : "בית כנסת / חב״ד (OpenStreetMap)", address: p.address, canSave: true }))
         .addTo(t);
     }
     if (sel?.canSave && !pois.some((p) => p.lat === sel.lat && p.lng === sel.lng)) {
@@ -266,8 +268,8 @@ export default function MapView() {
 
   // ---- חיפוש: קודם במקומות שלנו, אחר כך בכל הכתובות, עם העדפה לאזור שעל המפה
   const localIndex = useMemo<Hit[]>(() => [
-    ...SPOTS.map((s) => ({ key: `g-${s.id}`, name: s.name, sub: "אסור לפספס", lat: s.lat, lng: s.lng, local: true, search: `${s.name} ${s.en}` })),
-    ...(places ?? []).map((p) => ({ key: `p-${p.id}`, name: p.name, sub: CATS[p.category]?.label ?? "", lat: p.lat, lng: p.lng, address: p.address, local: true, search: `${p.name} ${p.address ?? ""}` })),
+    ...SPOTS.map((s) => ({ key: `g-${s.id}`, name: s.name, nameEn: s.titleEn, sub: "אסור לפספס", lat: s.lat, lng: s.lng, local: true, search: `${s.name} ${s.en}` })),
+    ...(places ?? []).map((p) => ({ key: `p-${p.id}`, name: p.name, nameEn: p.nameEn, sub: CATS[p.category]?.label ?? "", lat: p.lat, lng: p.lng, address: p.address, local: true, search: `${p.name} ${p.address ?? ""}` })),
     ...(acts ?? []).filter((a) => typeof a.lat === "number").map((a) => ({ key: `a-${a.id}`, name: a.title, sub: `מהמסלול · ${a.time}`, lat: a.lat!, lng: a.lng!, address: a.address, local: true, search: `${a.title} ${a.address ?? ""}` })),
   ] as (Hit & { search: string })[], [places, acts]);
 
@@ -291,11 +293,11 @@ export default function MapView() {
       kind ? searchArea(kind, around) : Promise.resolve([] as Poi[]),
     ]);
     const areaHits: Hit[] = areaRes.status === "fulfilled"
-      ? areaRes.value.slice(0, 8).map((p) => ({ key: `o-${p.id}`, name: p.name, sub: `${p.kind === "kosher" ? "כשר" : "בית כנסת / חב״ד"} · ${formatDrive(driveHours(origin, p))}${p.address ? " · " + p.address : ""}`, lat: p.lat, lng: p.lng, address: p.address, local: false }))
+      ? areaRes.value.slice(0, 8).map((p) => ({ key: `o-${p.id}`, name: p.name, nameEn: p.nameEn, sub: `${p.kind === "kosher" ? "כשר" : "בית כנסת / חב״ד"} · ${formatDrive(driveHours(origin, p))}${p.address ? " · " + p.address : ""}`, lat: p.lat, lng: p.lng, address: p.address, local: false }))
       : [];
     if (areaRes.status === "fulfilled" && areaRes.value.length) setPois((cur) => [...cur.filter((x) => x.kind !== kind), ...areaRes.value]);
     const remoteHits: Hit[] = remoteRes.status === "fulfilled"
-      ? remoteRes.value.map((r, i) => ({ key: `r-${i}`, name: r.name, sub: r.address.split(",").slice(1, 3).join(","), lat: r.lat, lng: r.lng, address: r.address, local: false }))
+      ? remoteRes.value.map((r, i) => ({ key: `r-${i}`, name: r.name, nameEn: r.nameEn, sub: r.address.split(",").slice(1, 3).join(","), lat: r.lat, lng: r.lng, address: r.address, local: false }))
       : [];
     const merged = [...local, ...areaHits, ...remoteHits];
     setHits(merged.length ? merged : null);
@@ -312,7 +314,7 @@ export default function MapView() {
     setQ(h.name);
     fly(h.lat, h.lng, 15);
     const saved = (places ?? []).find((p) => Math.abs(p.lat - h.lat) < 1e-5 && Math.abs(p.lng - h.lng) < 1e-5);
-    setSel({ name: h.name, lat: h.lat, lng: h.lng, label: h.sub || "תוצאת חיפוש", address: h.address, savedId: saved?.id, canSave: !h.local, spotId: h.key.startsWith("g-") ? h.key.slice(2) : undefined });
+    setSel({ name: h.name, nameEn: h.nameEn, lat: h.lat, lng: h.lng, label: h.sub || "תוצאת חיפוש", address: h.address, savedId: saved?.id, canSave: !h.local, spotId: h.key.startsWith("g-") ? h.key.slice(2) : undefined });
   }
 
   async function findArea(kind: Poi["kind"]) {
@@ -338,7 +340,7 @@ export default function MapView() {
     e.preventDefault();
     if (!sel) return;
     const price = saveCat === "lodging" && savePrice !== "" ? Math.max(0, Number(savePrice)) : null;
-    const id = await store.add("places", { name: sel.name, address: sel.address ?? "", lat: sel.lat, lng: sel.lng, category: saveCat, price });
+    const id = await store.add("places", { name: sel.name, nameEn: englishForSave(sel), address: sel.address ?? "", lat: sel.lat, lng: sel.lng, category: saveCat, price });
     setSel({ ...sel, savedId: id, canSave: false, label: CATS[saveCat].label, price });
     setSavePrice("");
   }
@@ -388,6 +390,7 @@ export default function MapView() {
               {hits?.map((h) => (
                 <button key={h.key} type="button" onClick={() => pick(h)}>
                   <strong>{h.name}</strong>
+                  <EnName place={h} className="en-name--sm" />
                   <span>{h.local ? "★ " : ""}{h.sub}</span>
                 </button>
               ))}
@@ -421,6 +424,7 @@ export default function MapView() {
           <button type="button" className="toast-x" onClick={() => setSel(null)} aria-label="סגירה">×</button>
           <span className="label">{sel.label}</span>
           <h2 className="panel-title">{sel.name}</h2>
+          <EnName place={sel} />
           {sel.photo && <img className="sel-photo" src={sel.photo} alt={sel.name} />}
           {sel.text && <p className="hint">{sel.text}</p>}
           {sel.address && <p className="hint">{sel.address.split(",").slice(0, 3).join(",")}</p>}
@@ -488,7 +492,7 @@ export default function MapView() {
           <ul className="lodge-list">
             {lodging.map((p) => (
               <li key={p.id}>
-                <button type="button" className="link-like" onClick={() => { fly(p.lat, p.lng, 14); setSel({ name: p.name, lat: p.lat, lng: p.lng, label: "לינה", address: p.address, price: p.price, savedId: p.id }); }}>{p.name}</button>
+                <button type="button" className="link-like" onClick={() => { fly(p.lat, p.lng, 14); setSel({ name: p.name, nameEn: p.nameEn, lat: p.lat, lng: p.lng, label: "לינה", address: p.address, price: p.price, savedId: p.id }); }}>{p.name}<EnName place={p} className="en-name--sm" /></button>
                 <span className="cat-bar"><i style={{ width: `${((p.price ?? 0) / maxPrice) * 100}%` }} /></span>
                 <b>{p.price == null ? "—" : usd(p.price)}</b>
                 <small>{formatDrive(driveHours(origin, p))}</small>

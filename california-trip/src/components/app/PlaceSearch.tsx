@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { searchPlaces, type Place } from "@/lib/places";
 import Icon from "./Icon";
+import EnName from "./EnName";
 
 export default function PlaceSearch({ onPick, placeholder = "חיפוש מקום או כתובת" , idPrefix }: { onPick: (p: Place) => void; placeholder?: string; idPrefix: string }) {
   const [q, setQ] = useState("");
@@ -41,6 +42,7 @@ export default function PlaceSearch({ onPick, placeholder = "חיפוש מקום
             <li key={`${p.lat},${p.lng}`}>
               <button type="button" onClick={() => { onPick(p); setRes(null); setQ(""); }}>
                 <strong>{p.name}</strong>
+                <EnName place={p} className="en-name--sm" />
                 <span>{p.address}</span>
               </button>
             </li>

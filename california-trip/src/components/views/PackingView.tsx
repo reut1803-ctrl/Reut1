@@ -8,9 +8,11 @@ import { wazeUrl, type Place } from "@/lib/places";
 import Icon from "../app/Icon";
 import PlaceSearch from "../app/PlaceSearch";
 import DayStrip from "./DayStrip";
+import EnName from "../app/EnName";
+import { englishForSave } from "@/lib/names";
 
 type Item = { id: string; label: string; category: string; checked?: boolean; checkedBy?: string };
-type Day = { id: string; lodging?: string; lodgingAddress?: string; lat?: number; lng?: number };
+type Day = { id: string; lodging?: string; lodgingAddress?: string; lodgingEn?: string | null; lat?: number; lng?: number };
 
 const CATS = ["מסמכים", "בגדים", "טואלטיקה", "חשמל", "שבת", "תרופות", "לדרך", "אחר"];
 
@@ -37,6 +39,7 @@ function Lodging({ day }: { day: string }) {
     await store.set("days", day, {
       lodging: name.trim() || place?.name || "",
       lodgingAddress: place?.address ?? "",
+      lodgingEn: place ? englishForSave(place) : null,
       lat: place?.lat ?? null, lng: place?.lng ?? null,
     });
     setEditing(false);
@@ -48,6 +51,7 @@ function Lodging({ day }: { day: string }) {
       <div className="panel glass sleep-card">
         <span className="label">איפה ישנים · {heDate(day)}</span>
         <h2 className="sleep-name">{d.lodging}</h2>
+        <EnName className="en-name--lg" place={{ name: d.lodging, nameEn: d.lodgingEn, lat: d.lat, lng: d.lng, address: d.lodgingAddress }} />
         {d.lodgingAddress && <p className="hint">{d.lodgingAddress.split(",").slice(0, 3).join(",")}</p>}
         <div className="act-actions">
           {w && <a className="chip-btn chip-btn--waze" href={w} target="_blank" rel="noopener noreferrer"><Icon name="waze" />ניווט ב-Waze</a>}

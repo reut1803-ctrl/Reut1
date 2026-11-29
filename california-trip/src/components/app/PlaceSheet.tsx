@@ -52,7 +52,7 @@ function AddToPlan({ place, onDone }: { place: SheetPlace; onDone: () => void })
   const [time, setTime] = useState("10:00");
   async function save(e: FormEvent) {
     e.preventDefault();
-    await store.add("activities", { title: place.name, date, time, address: place.spot?.en ?? place.enName ?? place.address ?? "", lat: place.lat, lng: place.lng, status: "planned", reminder: 30 });
+    await store.add("activities", { title: place.name, placeEn: place.enName ?? place.spot?.titleEn ?? null, date, time, address: place.spot?.en ?? place.enName ?? place.address ?? "", lat: place.lat, lng: place.lng, status: "planned", reminder: 30 });
     onDone();
   }
   return (

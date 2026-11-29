@@ -8,11 +8,13 @@ import { wazeUrl, type Place } from "@/lib/places";
 import Icon from "../app/Icon";
 import PlaceSearch from "../app/PlaceSearch";
 import DayStrip from "./DayStrip";
+import EnName from "../app/EnName";
+import { englishForSave } from "@/lib/names";
 import TripDates from "./TripDates";
 
 export type Activity = {
   id: string; date: string; time: string; title: string;
-  address?: string; lat?: number; lng?: number;
+  address?: string; lat?: number; lng?: number; placeEn?: string | null;
   status?: "planned" | "paused" | "done"; reminder?: number; notes?: string;
 };
 
@@ -46,6 +48,7 @@ function ActivityForm({ date, initial, onDone }: { date: string; initial?: Activ
     const data = {
       title: title.trim(), date: d, time, reminder: Number(reminder),
       address: place.address ?? "", lat: place.lat ?? null, lng: place.lng ?? null,
+      placeEn: place.address ? englishForSave({ name: place.name ?? title, nameEn: place.nameEn, address: place.address, lat: place.lat, lng: place.lng }) : null,
     };
     if (initial) await store.update("activities", initial.id, data);
     else await store.add("activities", { ...data, status: "planned" });
@@ -94,7 +97,7 @@ export default function PlanView() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const acts = useRows<Activity>("activities");
-  const lodging = useRows<{ id: string; lodging?: string; lodgingAddress?: string }>("days");
+  const lodging = useRows<{ id: string; lodging?: string; lodgingAddress?: string; lodgingEn?: string | null; lat?: number; lng?: number }>("days");
 
   useEffect(() => { setDay(today); }, [today]);
 
@@ -114,7 +117,7 @@ export default function PlanView() {
 
       <div className="panel glass sleep-line">
         <Icon name="home" />
-        <span>{sleep?.lodging ? <>ישנים ב<strong>{sleep.lodging}</strong></> : "עוד לא נקבע איפה ישנים בלילה הזה"}</span>
+        <span>{sleep?.lodging ? <>ישנים ב<strong>{sleep.lodging}</strong><EnName className="en-name--sm" place={{ name: sleep.lodging, nameEn: sleep.lodgingEn, lat: sleep.lat, lng: sleep.lng, address: sleep.lodgingAddress }} /></> : "עוד לא נקבע איפה ישנים בלילה הזה"}</span>
         {sleep?.lodging ? null : <Link className="text-btn" href="/packing">הוספה</Link>}
       </div>
 
@@ -133,6 +136,7 @@ export default function PlanView() {
               <div className="act-time">{a.time}</div>
               <div className="act-body">
                 <h3>{a.title}</h3>
+                <EnName place={{ name: a.title, nameEn: a.placeEn, lat: a.lat, lng: a.lng, address: a.address }} />
                 {a.address && <p className="act-place"><Icon name="pin" />{a.address.split(",").slice(0, 2).join(",")}</p>}
                 <div className="act-meta">
                   <span className={`status status--${a.status ?? "planned"}`}>{a.id === nextId ? "הבא בתור" : STATUS[a.status ?? "planned"]}</span>

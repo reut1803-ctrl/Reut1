@@ -1,6 +1,6 @@
 // חיפוש מקומות (OpenStreetMap, חינם), קישורי Waze וגוגל מפות, וזמני שבת (Hebcal).
 
-export type Place = { name: string; address: string; lat: number; lng: number };
+export type Place = { name: string; nameEn?: string | null; address: string; lat: number; lng: number };
 
 export function wazeUrl(p: { lat?: number | null; lng?: number | null; address?: string | null }): string | null {
   if (typeof p.lat === "number" && typeof p.lng === "number") return `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
@@ -46,7 +46,7 @@ export function currentPosition(): Promise<{ lat: number; lng: number } | null> 
 
 // ---------- חיפוש באזור שעל המפה (OpenStreetMap / Overpass, חינם) ----------
 
-export type Poi = { id: string; name: string; lat: number; lng: number; kind: "kosher" | "jewish"; address: string };
+export type Poi = { id: string; name: string; nameEn?: string | null; lat: number; lng: number; kind: "kosher" | "jewish"; address: string };
 export type Bbox = { s: number; w: number; n: number; e: number };
 
 /** מקומות כשרים / בתי כנסת וחב״ד בתוך התחום שעל המפה. הנתונים מ-OpenStreetMap — ייתכן שחסרים מקומות. */
@@ -67,7 +67,7 @@ async function searchAreaDirect(kind: Poi["kind"], b: Bbox): Promise<Poi[]> {
       const t = el.tags ?? {};
       const name = t["name:he"] || t.name || (kind === "kosher" ? "מקום כשר" : "בית כנסת");
       const address = [t["addr:housenumber"], t["addr:street"], t["addr:city"]].filter(Boolean).join(" ");
-      return { id: `${el.type}/${el.id}`, name, lat: lat!, lng: lng!, kind, address };
+      return { id: `${el.type}/${el.id}`, name, nameEn: t["name:en"] || t.name || null, lat: lat!, lng: lng!, kind, address };
     })
     .filter((p) => typeof p.lat === "number" && typeof p.lng === "number" && !seen.has(p.name + p.lat.toFixed(3)) && seen.add(p.name + p.lat.toFixed(3)));
 }
@@ -75,11 +75,11 @@ async function searchAreaDirect(kind: Poi["kind"], b: Bbox): Promise<Poi[]> {
 /** חיפוש כתובת/מקום עם העדפה לאזור שמוצג על המפה */
 async function searchPlacesNearDirect(q: string, b?: Bbox): Promise<Place[]> {
   const vb = b ? `&viewbox=${b.w},${b.n},${b.e},${b.s}&bounded=0` : "";
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=he,en&countrycodes=us${vb}&q=${encodeURIComponent(q)}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&namedetails=1&accept-language=he,en&countrycodes=us${vb}&q=${encodeURIComponent(q)}`;
   const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error("search failed");
-  const data = (await res.json()) as { name?: string; display_name: string; lat: string; lon: string }[];
-  return data.map((d) => ({ name: d.name || d.display_name.split(",")[0], address: d.display_name, lat: Number(d.lat), lng: Number(d.lon) }));
+  const data = (await res.json()) as { name?: string; display_name: string; lat: string; lon: string; namedetails?: Record<string, string> }[];
+  return data.map((d) => ({ name: d.name || d.display_name.split(",")[0], nameEn: d.namedetails?.["name:en"] || d.namedetails?.name || null, address: d.display_name, lat: Number(d.lat), lng: Number(d.lon) }));
 }
 
 // ---------- חיפוש דרך השרת שלנו (עם גיבוי ישיר) ----------
