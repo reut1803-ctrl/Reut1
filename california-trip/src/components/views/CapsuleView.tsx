@@ -6,6 +6,9 @@ import { useRows, useTripCtx } from "@/lib/tripContext";
 import { heDate } from "@/lib/time";
 import { AudioClip, PhotoThumb } from "./media";
 import type { Entry, Photo } from "./JournalView";
+import type { SavedRow } from "./SavedPlaces";
+import { SPOTS } from "@/content/sfGuide";
+import EnName from "../app/EnName";
 
 type Day = { id: string; lodging?: string };
 
@@ -16,9 +19,11 @@ export default function CapsuleView() {
   const photos = useRows<Photo>("photos");
   const days = useRows<Day>("days");
   const places = useRows<{ id: string }>("places");
+  const savedRows = useRows<SavedRow>("saved");
+  const visited = (savedRows ?? []).filter((r) => r.visited && r.visitedDate);
   const root = useRef<HTMLDivElement>(null);
 
-  const dates = Array.from(new Set([...(entries ?? []).map((e) => e.date), ...(photos ?? []).map((p) => p.date)])).sort();
+  const dates = Array.from(new Set([...(entries ?? []).map((e) => e.date), ...(photos ?? []).map((p) => p.date), ...visited.map((v) => v.visitedDate!)])).sort();
   const recordings = (entries ?? []).filter((e) => e.audioId).length;
   const face = (uid: string) => trip.members.find((m) => m.uid === uid)?.avatarUrl;
 
@@ -62,6 +67,15 @@ export default function CapsuleView() {
               <h2>{heDate(d)}</h2>
               {sleep && <span className="hint">ישנו ב{sleep}</span>}
             </header>
+            {visited.filter((v) => v.visitedDate === d).map((v) => {
+              const sp = SPOTS.find((x) => x.id === v.id);
+              return sp ? (
+                <div key={v.id} className="cap-visit">
+                  <span className="visited-chip">ביקרנו ✓</span>
+                  <div><strong>{sp.name}</strong><EnName en={sp.titleEn} className="en-name--sm" />{v.note && <p className="hint">{v.note}</p>}</div>
+                </div>
+              ) : null;
+            })}
             {dayPhotos.length > 0 && (
               <div className="thumbs thumbs--cap">
                 {dayPhotos.map((p) => <PhotoThumb key={p.id} id={p.id} thumb={p.thumb} caption={p.caption} />)}

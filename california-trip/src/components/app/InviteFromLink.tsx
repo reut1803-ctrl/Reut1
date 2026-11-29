@@ -8,7 +8,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // קישור הזמנה: ‎/?invite=name@gmail.com‎ — מבקש אישור ומוסיף את המייל לרשימת המטיילים.
 // המייל מגיע רק מהקישור, ולא נשמר בקוד של האתר.
 export default function InviteFromLink() {
-  const { trip } = useTripCtx();
+  const { trip, canManage } = useTripCtx();
   const [email, setEmail] = useState<string | null>(null);
   const [state, setState] = useState<"ask" | "busy" | "done" | "error">("ask");
 
@@ -18,6 +18,15 @@ export default function InviteFromLink() {
   }, []);
 
   if (!email || trip.state !== "member") return null;
+  if (!canManage) {
+    return (
+      <div className="invite-pop glass" role="dialog" aria-labelledby="invite-pop-title">
+        <h2 id="invite-pop-title" className="panel-title">רק בעלת הטיול יכולה להוסיף אנשים</h2>
+        <p className="hint">אפשר לבקש ממנה, או ממי שקיבל/ה הרשאת ניהול.</p>
+        <button type="button" className="pill-btn pill-btn--block" onClick={() => setEmail(null)}>הבנתי</button>
+      </div>
+    );
+  }
 
   const already = trip.members.some((m) => m.email.toLowerCase() === email);
 

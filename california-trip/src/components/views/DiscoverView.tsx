@@ -8,6 +8,7 @@ import { CATS, INTERESTS, KIDS, SPOTS, type GuideCat, type Spot } from "@/conten
 import { mapsSearchUrl, wazeUrl } from "@/lib/places";
 import { addDays, heDate, caNow } from "@/lib/time";
 import Icon from "../app/Icon";
+import { useAuth } from "@/lib/auth";
 import Link from "next/link";
 import PlaceSheet, { SpotImage, type SheetPlace } from "../app/PlaceSheet";
 import EnName from "../app/EnName";
@@ -23,6 +24,7 @@ const PACES: { id: Prefs["pace"]; label: string }[] = [
 
 function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot) => void }) {
   const { store } = useTripCtx();
+  const { user } = useAuth();
   const w = wazeUrl({ lat: spot.lat, lng: spot.lng });
   return (
     <article className={`spot ${n === 1 ? "spot--top" : ""}`}>
@@ -42,7 +44,7 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen }: { spot: Spot
             className={`heart ${saved ? "heart--on" : ""}`}
             aria-pressed={saved}
             aria-label={saved ? "הסרה מהשמורים" : "שמירה"}
-            onClick={() => (saved ? store.remove("saved", spot.id) : store.set("saved", spot.id, { savedAt: Date.now() }))}
+            onClick={() => (saved ? store.remove("saved", spot.id) : store.set("saved", spot.id, { savedAt: Date.now(), by: user?.name ?? "" }))}
           >
             <Icon name="heart" />
           </button>

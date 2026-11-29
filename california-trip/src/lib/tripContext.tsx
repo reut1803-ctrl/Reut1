@@ -15,13 +15,36 @@ export type TripDoc = {
   dailyBudget?: number | null;
   flagsContent?: Record<string, string>;
   prefs?: Partial<Prefs>;
+  ownerUid?: string;
+  ownerEmail?: string;
+  memberEmails?: string[];
+  /** הרשאות לפי מייל: admin / editor / viewer (מי שלא מופיע — editor) */
+  roles?: Record<string, Role>;
 };
+
+export type Role = "admin" | "editor" | "viewer";
+export type MyRole = "owner" | Role;
+export const ROLE_LABEL: Record<MyRole, string> = {
+  owner: "בעלת הטיול",
+  admin: "מנהל/ת",
+  editor: "עורך/ת",
+  viewer: "צפייה בלבד",
+};
+
+/** צופים לא יכולים לשמור — הכתיבה נעצרת כבר בטלפון עם הודעה ברורה (ובשרת היא חסומה בכל מקרה) */
+function viewOnly(store: Store): Store {
+  const no = () => {
+    window.dispatchEvent(new Event("ct-view-only"));
+    return Promise.resolve();
+  };
+  return { ...store, add: () => no().then(() => ""), set: no, update: no, remove: no, updateTrip: no };
+}
 
 export function prefsOf(t: TripDoc): Prefs {
   return { ...DEFAULT_PREFS, ...(t.prefs ?? {}) };
 }
 
-type Ctx = { trip: TripApi; store: Store; tripDoc: TripDoc };
+type Ctx = { trip: TripApi; store: Store; tripDoc: TripDoc; myRole: MyRole; canEdit: boolean; canManage: boolean };
 const TripCtx = createContext<Ctx | null>(null);
 
 function demoSeed() {
@@ -70,7 +93,32 @@ export function TripProvider({ children }: { children: ReactNode }) {
     return store.listenTrip((d) => setTripDoc(d as TripDoc));
   }, [trip.state, store]);
 
-  const value = useMemo(() => ({ trip, store, tripDoc }), [trip, store, tripDoc]);
+  // ההרשאה שלי
+  const myEmail = (user?.email ?? "").toLowerCase();
+  const myRole: MyRole = demo || (tripDoc.ownerUid && tripDoc.ownerUid === user?.uid)
+    ? "owner"
+    : (tripDoc.roles?.[myEmail] ?? "editor");
+  const canEdit = myRole !== "viewer";
+  const canManage = myRole === "owner" || myRole === "admin";
+
+  // בעלת הטיול: שומרים את המייל שלה פעם אחת, כדי שאי אפשר יהיה להסיר אותה מהרשימה
+  useEffect(() => {
+    if (demo || trip.state !== "member" || !user || myRole !== "owner" || !tripDoc.ownerUid) return;
+    if (!tripDoc.ownerEmail && myEmail) void store.updateTrip({ ownerEmail: myEmail }).catch(() => {});
+  }, [demo, trip.state, user, myRole, tripDoc.ownerUid, tripDoc.ownerEmail, myEmail, store]);
+
+  // מטיילים שהוסרו לא מוצגים יותר (הכרטיס שלהם נשאר בארכיון)
+  const visibleTrip = useMemo<TripApi>(() => {
+    const emails = tripDoc.memberEmails;
+    if (!emails) return trip;
+    return { ...trip, members: trip.members.filter((m) => !m.email || emails.includes(m.email.toLowerCase())) };
+  }, [trip, tripDoc.memberEmails]);
+
+  const guarded = useMemo(() => (canEdit ? store : viewOnly(store)), [store, canEdit]);
+  const value = useMemo(
+    () => ({ trip: visibleTrip, store: guarded, tripDoc, myRole, canEdit, canManage }),
+    [visibleTrip, guarded, tripDoc, myRole, canEdit, canManage],
+  );
   return <TripCtx.Provider value={value}>{children}</TripCtx.Provider>;
 }
 

@@ -9,6 +9,7 @@ import { photoVersions } from "@/lib/media";
 import { currentPosition } from "@/lib/places";
 import Icon from "../app/Icon";
 import DayStrip from "./DayStrip";
+import SavedPlaces from "./SavedPlaces";
 import { AudioClip, PhotoThumb, Recorder } from "./media";
 
 export type Entry = { id: string; date: string; by: string; byName: string; gratitude?: string; favorite?: string; audioId?: string; createdAt?: number };
@@ -109,6 +110,7 @@ export default function JournalView() {
     <div className="stack">
       <Link className="panel glass capsule-link" href="/capsule"><Icon name="capsule" /><span>קפסולת הזמן: כל הטיול באלבום אחד</span><span aria-hidden="true">←</span></Link>
       <DayStrip start={tripDoc.startDate} end={tripDoc.endDate} value={day} onChange={setDay} />
+      <SavedPlaces day={day} />
       <Compose day={day} />
       <AddPhotos day={day} />
 

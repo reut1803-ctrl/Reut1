@@ -564,3 +564,58 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .en-name--lg { font-size: 15px; }
 .spot-en { color: #55555c; }
 :root[data-night] .spot-en { color: #cfc6de; }
+
+/* ---------- הרשאות ---------- */
+.viewonly-bar { margin: 0 0 12px; padding: 10px 14px; border-radius: 16px; background: var(--blush-soft); color: #7a3b28; font-size: 14px; font-weight: 600; text-align: center; }
+:root[data-night] .viewonly-bar { background: rgba(251, 231, 223, 0.14); color: #ffd5c7; }
+.home .viewonly-bar { position: fixed; z-index: 45; top: calc(52px + env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); width: min(calc(100% - 24px), 520px); }
+/* הלב מתמלא כשהמקום שמור (התכונה fill של הציור גברה על העיצוב — זה מה שגרם ללב להיראות ריק) */
+.heart--on .icon path, .pill-btn--saved .icon path { fill: currentColor; }
+.nav-faces { text-decoration: none; }
+.nav-face--add { background: var(--h-ink) !important; color: var(--on-ink) !important; font-size: 15px; font-weight: 800; }
+@media (max-width: 400px) { .nav-faces { display: flex !important; } .nav-faces .nav-face:not(.nav-face--add) { display: none; } }
+.people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.person-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--h-line); flex-wrap: wrap; }
+.person-row:last-child { border-bottom: 0; }
+.person-info { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 1px; }
+.person-mail { font-size: 13px; color: var(--h-soft); text-align: right; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.person-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.role-select { min-height: 40px; max-width: 150px; }
+.confirm { display: inline-flex; align-items: center; gap: 4px; }
+.role-chip { font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--chip-soft); color: var(--h-ink); white-space: nowrap; }
+.role-chip--owner { background: #fff1c9; color: #7a5a06; }
+.role-chip--admin { background: #e8defa; color: #4b2a7b; }
+.role-chip--viewer { background: var(--blush-soft); color: #7a3b28; }
+.role-chip--me { background: var(--mint-soft); color: #1f6a35; }
+:root[data-night] .role-chip--owner, :root[data-night] .role-chip--admin, :root[data-night] .role-chip--viewer, :root[data-night] .role-chip--me { background: rgba(255, 255, 255, 0.12); color: var(--h-ink); }
+.role-pick { display: grid; gap: 8px; }
+.role-opt { display: flex; flex-direction: column; gap: 2px; text-align: start; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--h-line); background: var(--surface); color: var(--h-ink); }
+.role-opt span { font-size: 13.5px; color: var(--h-soft); }
+.role-opt--on { border-color: var(--h-ink); box-shadow: 0 0 0 2px var(--paper-yellow); }
+.roles-help { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.5; color: var(--text-body); }
+.save-msg { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--mint-soft); color: #1f6a35; font-weight: 600; font-size: 14px; }
+
+/* ---------- יומן: המקומות שסימנו ---------- */
+.saved-section { gap: 10px; }
+.saved-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0; border: 0; background: none; color: var(--h-ink); font-size: 22px; font-weight: 700; cursor: pointer; }
+.heart-mark { color: #e5484d; }
+.count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; margin-inline-start: 4px; border-radius: 999px; background: var(--chip-soft); font-size: 13px; vertical-align: middle; }
+.saved-list { display: flex; flex-direction: column; gap: 12px; }
+.saved-card { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 12px; border-radius: 20px; background: var(--cream); border: 1px solid rgba(201, 170, 120, 0.18); }
+:root[data-night] .saved-card { background: rgba(255, 255, 255, 0.05); border-color: var(--h-line); }
+.saved-card--visited { opacity: 0.85; }
+.saved-thumb { padding: 0; border: 0; background: none; border-radius: 14px; overflow: hidden; align-self: start; cursor: pointer; }
+.saved-thumb .spot-img { aspect-ratio: 1; }
+.saved-thumb .spot-img-mark { font-size: 24px; }
+.saved-body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.saved-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.saved-head h3 { margin: 0; font-size: 17px; font-weight: 800; }
+.visited-chip { flex: none; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--mint-soft); color: #1f6a35; }
+.saved-note { gap: 4px; }
+.saved-note .area { min-height: 64px; font-size: 15px; }
+.note-state { font-style: normal; font-weight: 600; font-size: 12px; color: var(--h-soft); margin-inline-start: 6px; }
+.note-state--ok { color: #1f7a3a; }
+@media (max-width: 420px) { .saved-card { grid-template-columns: 72px 1fr; } }
+.cap-visit { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: var(--cream); border: 1px solid rgba(201, 170, 120, 0.18); }
+.cap-visit p { margin: 4px 0 0; }
+:root[data-night] .cap-visit { background: rgba(255, 255, 255, 0.05); }

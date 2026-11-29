@@ -8,6 +8,7 @@ import { driveHours, formatDrive, type Origin } from "@/lib/context";
 import { wazeUrl } from "@/lib/places";
 import type { Spot } from "@/content/sfGuide";
 import Icon from "./Icon";
+import { useAuth } from "@/lib/auth";
 
 export type SheetPlace = { name: string; enName?: string; lat: number; lng: number; spot?: Spot; label?: string; address?: string };
 
@@ -66,6 +67,7 @@ function AddToPlan({ place, onDone }: { place: SheetPlace; onDone: () => void })
 
 export default function PlaceSheet({ place, origin, onClose }: { place: SheetPlace | null; origin: Origin; onClose: () => void }) {
   const { store } = useTripCtx();
+  const { user } = useAuth();
   const savedRows = useRows<{ id: string }>("saved");
   const [shown, setShown] = useState<SheetPlace | null>(null);
   const [d, setD] = useState<PlaceDetails | null>(null);
@@ -202,7 +204,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
             <button type="button" className="pill-btn" onClick={() => setPlanning((v) => !v)}><Icon name="plus" />{added ? "נוסף למסלול ✓" : "למסלול"}</button>
             {s && (
               <button type="button" className={`pill-btn ${saved ? "pill-btn--saved" : ""}`} aria-pressed={saved}
-                onClick={() => (saved ? store.remove("saved", s.id) : store.set("saved", s.id, { savedAt: Date.now() }))}>
+                onClick={() => (saved ? store.remove("saved", s.id) : store.set("saved", s.id, { savedAt: Date.now(), by: user?.name ?? "" }))}>
                 <Icon name="heart" />{saved ? "שמור" : "שמירה"}
               </button>
             )}

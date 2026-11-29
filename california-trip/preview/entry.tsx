@@ -10,11 +10,12 @@ import BudgetPage from "../src/app/budget/page";
 import CapsulePage from "../src/app/capsule/page";
 import DiscoverPage from "../src/app/discover/page";
 import AssistantPage from "../src/app/assistant/page";
+import PeoplePage from "../src/app/people/page";
 import { usePathname } from "./shims/navigation";
 
 const PAGES: Record<string, () => JSX.Element> = {
   "/": Home, "/map": MapPage, "/plan": PlanPage, "/packing": PackingPage,
-  "/journal": JournalPage, "/discover": DiscoverPage, "/assistant": AssistantPage, "/budget": BudgetPage, "/capsule": CapsulePage,
+  "/journal": JournalPage, "/discover": DiscoverPage, "/assistant": AssistantPage, "/people": PeoplePage, "/budget": BudgetPage, "/capsule": CapsulePage,
 };
 
 function Router() {

@@ -8,6 +8,7 @@ import { useBatteryNight } from "@/lib/battery";
 import AppNav from "./AppNav";
 import TabBar from "./TabBar";
 import Reminders from "./Reminders";
+import ViewOnlyNotice from "./ViewOnlyNotice";
 
 export default function AppShell({ eyebrow, title, children, wide }: { eyebrow: string; title: string; children: ReactNode; wide?: boolean }) {
   const { status } = useAuth();
@@ -36,6 +37,7 @@ export default function AppShell({ eyebrow, title, children, wide }: { eyebrow: 
     <div className="app">
       <AppNav night={night} onNightOff={turnOff} />
       <main className={`app-main ${wide ? "app-main--wide" : ""}`}>
+        <ViewOnlyNotice />
         <header className="page-head">
           <p className="eyebrow-home">{eyebrow}</p>
           <h1 className="page-title">{title}</h1>

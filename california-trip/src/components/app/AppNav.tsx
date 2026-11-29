@@ -21,13 +21,14 @@ export default function AppNav({ night, onNightOff }: { night?: boolean; onNight
           <SaveStatus />
           {night && <button type="button" className="nav-night" onClick={onNightOff} aria-label="כיבוי מצב חיסכון סוללה">☾ כיבוי</button>}
           {demo && !night && <span className="nav-demo">מצב תצוגה</span>}
-          <div className="nav-faces" aria-label={`מטיילים: ${names.join(", ")}`}>
+          <Link className="nav-faces" href="/people" aria-label={`המטיילים וההרשאות: ${names.join(", ")}`} title="המטיילים וההרשאות">
             {trip.members.slice(0, 3).map((m) => (
               <span key={m.uid} className="nav-face" style={m.avatarUrl ? { backgroundImage: `url("${m.avatarUrl}")` } : undefined}>
                 {!m.avatarUrl && m.name.slice(0, 1)}
               </span>
             ))}
-          </div>
+            <span className="nav-face nav-face--add" aria-hidden="true">+</span>
+          </Link>
           <button type="button" className="nav-link" onClick={signOut}>יציאה</button>
         </div>
       </div>

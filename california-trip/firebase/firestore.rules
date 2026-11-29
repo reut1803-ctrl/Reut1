@@ -1,7 +1,12 @@
 rules_version = '2';
 
 // כללי האבטחה של מסד הנתונים (Firestore).
-// רק מי שהמייל שלו ברשימת memberEmails של הטיול יכול לקרוא או לכתוב משהו בטיול.
+// רק מי שהמייל שלו ברשימת memberEmails של הטיול יכול להיכנס.
+// רמות הרשאה (בשדה roles של הטיול, לפי מייל; מי שלא מופיע שם — "עורך/ת"):
+//   בעלת הטיול (ownerUid) — הכול, כולל ניהול אנשים והרשאות. אי אפשר להסיר אותה.
+//   admin  — הכול, כולל ניהול אנשים והרשאות.
+//   editor — עורך/ת את כל הטיול, בלי ניהול אנשים והרשאות.
+//   viewer — צפייה בלבד (יכול/ה לעדכן רק את הכרטיס האישי שלו/ה).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -11,9 +16,17 @@ service cloud.firestore {
     function myEmail() {
       return request.auth.token.email.lower();
     }
+    function tripData(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+    function roleIn(t) {
+      return t.get('roles', {}).get(myEmail(), 'editor');
+    }
     function isMember(tripId) {
-      return signedIn()
-        && myEmail() in get(/databases/$(database)/documents/trips/$(tripId)).data.memberEmails;
+      return signedIn() && myEmail() in tripData(tripId).memberEmails;
+    }
+    function canWrite(tripId) {
+      return isMember(tripId) && roleIn(tripData(tripId)) != 'viewer';
     }
 
     match /trips/{tripId} {
@@ -24,13 +37,31 @@ service cloud.firestore {
         && request.resource.data.memberEmails == [myEmail()];
       allow update: if signedIn()
         && myEmail() in resource.data.memberEmails
-        && request.resource.data.ownerUid == resource.data.ownerUid;
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        // המייל של בעלת הטיול: רק היא קובעת אותו, ואי אפשר להוציא אותה מהרשימה
+        && (resource.data.ownerUid == request.auth.uid
+            || request.resource.data.get('ownerEmail', null) == resource.data.get('ownerEmail', null))
+        && (resource.data.get('ownerEmail', null) == null
+            || resource.data.ownerEmail in request.resource.data.memberEmails)
+        && (
+          resource.data.ownerUid == request.auth.uid
+          || roleIn(resource.data) == 'admin'
+          || (roleIn(resource.data) == 'editor'
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['memberEmails', 'roles', 'ownerEmail']))
+        );
       allow delete: if false;
 
-      // כל מה שבתוך הטיול: מטיילים, ימים, פעילויות, מקומות, ציוד, יומן, תמונות, הוצאות.
+      // הכרטיס האישי של כל מטייל/ת: כל אחד/ת את שלו, ועורכים גם של אחרים (למשל תמונה)
+      match /members/{uid} {
+        allow read: if isMember(tripId);
+        allow write: if isMember(tripId) && (request.auth.uid == uid || canWrite(tripId));
+      }
+
+      // כל השאר: ימים, פעילויות, מקומות, ציוד, יומן, תמונות, הוצאות, שמורים.
       // שימו לב: {rest=**} לבדו תופס גם את מסמך הטיול עצמו, ולכן מחייבים לפחות קטע אחד ({sub}).
       match /{sub}/{rest=**} {
-        allow read, write: if isMember(tripId);
+        allow read: if isMember(tripId);
+        allow write: if canWrite(tripId);
       }
     }
   }

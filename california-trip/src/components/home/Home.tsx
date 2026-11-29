@@ -9,6 +9,7 @@ import AppNav from "../app/AppNav";
 import TabBar from "../app/TabBar";
 import Reminders from "../app/Reminders";
 import InviteFromLink from "../app/InviteFromLink";
+import ViewOnlyNotice from "../app/ViewOnlyNotice";
 import TodayGlance from "./TodayGlance";
 import { FLIGHT, distanceKm, hoursDifference } from "@/content/flight";
 import FlagsSection from "./FlagsSection";
@@ -206,6 +207,7 @@ export default function Home({ trip, onReplay }: { trip: TripApi; onReplay: () =
       </section>
       <Reminders />
       <InviteFromLink />
+      <ViewOnlyNotice />
       <TabBar />
     </div>
   );
