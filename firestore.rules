@@ -208,5 +208,10 @@ service cloud.firestore {
     match /aiMatchCache/{id} {
       allow read, write: if isOwner();
     }
+
+    // חלומות ותוכן - הרצאות, ריטריטים וכנסים. אוסף נפרד, לניהול בלבד.
+    match /visionIdeas/{id} {
+      allow read, write: if isAdmin() || isOwner();
+    }
   }
 }

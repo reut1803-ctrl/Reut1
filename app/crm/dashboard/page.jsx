@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Mail, ShieldCheck, Lightbulb, Check, KeyRound, Trash2, UserPlus, Target, Wallet, ChevronLeft, Stethoscope } from "lucide-react";
+import { BarChart3, Mail, ShieldCheck, Lightbulb, Check, KeyRound, Trash2, UserPlus, Target, Wallet, ChevronLeft, Stethoscope, Sparkles } from "lucide-react";
 import { useCrmStore, allowlistEmail, isBrokenAllowlistEntry } from "@/lib/crm/store";
 import { whatsappNumber } from "@/lib/crm/brainstorm";
 import { weekKey, weeklyMetrics } from "@/lib/crm/week";
@@ -233,6 +233,21 @@ export default function DashboardPage() {
         <BarChart3 size={22} /> לוח בקרה
       </h1>
       <p className="mt-1 text-[13px] text-[#8A8285]">מעורבות צוות, נהלים, טיפים ומעקב מיילים</p>
+
+      {/* חלומות ותוכן - אזור נפרד (app/crm/vision), נגיש בלחיצה אחת */}
+      <Link
+        href="/crm/vision"
+        className="mt-4 flex items-center justify-between rounded-3xl bg-gradient-to-l from-[#8C4A55] to-[#6E3540] p-4 text-white shadow-lg transition active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-2.5">
+          <Sparkles size={20} className="shrink-0" />
+          <div>
+            <p className="text-[14px] font-bold">חלומות ותוכן</p>
+            <p className="text-[11.5px] text-white/80">הרצאות, ריטריטים וכנסים</p>
+          </div>
+        </div>
+        <ChevronLeft size={18} className="shrink-0" />
+      </Link>
 
       <IntakePanel
         items={pendingList}
