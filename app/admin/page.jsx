@@ -13,8 +13,8 @@ import GuidedTour from "../../components/GuidedTour";
 import Logo from "../../components/Logo";
 import Accordion from "../../components/Accordion";
 import { useData, useUser } from "../../lib/useData";
-import { setCurrentUser, addCandidate, updateCandidate, deleteCandidate, displayRep, teamRepIds, ensureFullData, getConnectionError, isDataReady, storageAvailable } from "../../lib/store";
-import { Users, HeartHandshake, ClipboardList, ClipboardCheck, Settings, Crown, Eye, Lock, Search, Plus, Sparkles, Download, UserRound, BarChart3, Megaphone, FileText, ScrollText, PartyPopper, CalendarHeart, Images, Bell, HelpCircle, NotebookPen, MessageCircleHeart, ScanText } from "lucide-react";
+import { setCurrentUser, addCandidate, updateCandidate, deleteCandidate, displayRep, teamRepIds, ensureFullData, getConnectionError, isDataReady, storageAvailable, monthKey } from "../../lib/store";
+import { Users, HeartHandshake, ClipboardList, ClipboardCheck, Settings, Crown, Eye, Lock, Search, Plus, Sparkles, Download, UserRound, BarChart3, Megaphone, FileText, ScrollText, PartyPopper, CalendarHeart, Images, Bell, HelpCircle, NotebookPen, MessageCircleHeart, ScanText, ChevronLeft } from "lucide-react";
 
 // פיצול קוד (Code Splitting): הפאנלים הכבדים של לוח הבקרה נטענים לפי דרישה,
 // רק כשנכנסים ללשונית/אקורדיון שלהם — כך מסך ההתחברות ולשונית המועמדים עולים קלים ומהר.
@@ -37,6 +37,7 @@ const FaqManager = dyn(() => import("../../components/FaqManager"));
 const ReflectionsViewer = dyn(() => import("../../components/ReflectionsViewer"));
 const ContactUpdatesViewer = dyn(() => import("../../components/ContactUpdatesViewer"));
 const ContactExtractor = dyn(() => import("../../components/ContactExtractor"));
+const ReportsCenter = dyn(() => import("../../components/ReportsCenter"));
 const ReflectionFormEditor = dyn(() => import("../../components/ReflectionFormEditor"));
 const VisionBoardEditor = dyn(() => import("../../components/VisionBoardEditor"));
 
@@ -465,8 +466,26 @@ export default function AdminPage() {
         {tab === "follow" && <MyCandidatesPanel data={data} user={user} />}
         {tab === "matches" && <MatchesPanel data={data} user={user} readOnly={myReadOnly} />}
         {tab === "tasks" && <TasksPanel data={data} user={user} readOnly={myReadOnly} />}
+        {/* מרכז דיווחי שגרירים — מסך משנה של "ניהול" (נפתח מהכרטיס שבראש לשונית הניהול) */}
+        {tab === "reports" && isAdmin && <ReportsCenter data={data} onBack={() => setTab("manage")} />}
+
         {tab === "manage" && isAdmin && (
           <div className="space-y-3">
+            {/* כניסה בלחיצה אחת למרכז הדיווחים */}
+            <button type="button" onClick={() => setTab("reports")}
+              className="flex w-full items-center gap-3 rounded-3xl p-4 text-right shadow-[0_18px_40px_-20px_rgba(60,15,25,0.6)] transition active:scale-[0.99]"
+              style={{ background: "linear-gradient(150deg,#7d2a3b,#551828)" }}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#CBB089]/60 bg-[#FBF3E6]/10">
+                <MessageCircleHeart className="h-6 w-6 text-[#E6CF9F]" strokeWidth={1.5} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold text-[#FBF3E6]">דיווחי שגרירים</span>
+                <span className="block text-xs text-[#E6CF9F]">
+                  {(data.contactUpdates || []).filter((u) => Date.now() - new Date(u.createdAt).getTime() < 7 * 86400000).length} עדכוני שיחה השבוע · {(data.reflections || []).filter((r) => r.month === monthKey()).length} סיכומים החודש
+                </span>
+              </span>
+              <ChevronLeft className="h-5 w-5 shrink-0 text-[#E6CF9F]" strokeWidth={1.75} />
+            </button>
             {/* קליטת נרשמים - מוטמעת בראש לוח הבקרה (מנהלת בלבד) */}
             <div className="space-y-2 rounded-3xl border-2 border-rose/40 bg-rose/5 p-4">
               <p className="flex items-center gap-2 text-base font-bold text-roseDark">
@@ -561,7 +580,7 @@ export default function AdminPage() {
               key={t.id}
               data-tour={`nav-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`relative flex flex-1 flex-col items-center gap-1 py-3 text-xs font-medium transition ${tab === t.id ? "text-rose" : "text-ink/50"}`}
+              className={`relative flex flex-1 flex-col items-center gap-1 py-3 text-xs font-medium transition ${tab === t.id || (t.id === "manage" && tab === "reports") ? "text-rose" : "text-ink/50"}`}
             >
               <span className="relative">
                 <t.icon className="h-6 w-6" strokeWidth={1.75} />
