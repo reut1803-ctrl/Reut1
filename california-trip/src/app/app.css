@@ -619,3 +619,41 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .cap-visit { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: var(--cream); border: 1px solid rgba(201, 170, 120, 0.18); }
 .cap-visit p { margin: 4px 0 0; }
 :root[data-night] .cap-visit { background: rgba(255, 255, 255, 0.05); }
+
+/* ---------- "מאיפה מחפשים": כתובת ידנית או GPS ---------- */
+.locbar { scroll-margin-top: calc(64px + env(safe-area-inset-top, 0px)); }
+.locbar-current {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: 20px; border: 1px solid var(--glass-line); background: var(--glass); box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+  color: var(--h-ink); text-align: start; cursor: pointer;
+}
+.locbar-ic { width: 40px; height: 40px; flex: none; border-radius: 13px; display: grid; place-items: center; background: var(--surface); color: var(--h-ink); box-shadow: 0 4px 12px rgba(30, 60, 100, 0.08); }
+.locbar-ic--custom { background: linear-gradient(135deg, var(--paper-yellow), var(--paper-mint)); color: #1d1d1f; }
+.locbar-ic .icon { width: 20px; height: 20px; }
+.locbar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.locbar-text small { font-size: 12.5px; font-weight: 600; color: var(--h-soft); }
+.locbar-text strong { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.locbar-change { flex: none; font-size: 13.5px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--chip-soft); color: var(--h-ink); }
+.locbar-open {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border-radius: 22px; border: 1px solid var(--glass-line); background: var(--glass); box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+.locbar-form { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px 0 14px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--h-ink); color: var(--h-soft); }
+.locbar-form:focus-within { box-shadow: 0 0 0 3px rgba(247, 201, 72, 0.45); }
+.locbar-form .icon { flex: none; }
+.locbar-form input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; font: inherit; font-size: 16px; color: var(--h-ink); outline: none; }
+.locbar-form input::placeholder { color: var(--h-soft); }
+.locbar-x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--chip-soft); color: var(--h-ink); font-size: 20px; line-height: 1; }
+.locbar-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.locbar-list { list-style: none; margin: 0; padding: 0; border-radius: 18px; overflow: hidden; background: var(--surface); border: 1px solid var(--h-line); }
+.locbar-list button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--h-line); background: none; color: var(--h-ink); text-align: start; }
+.locbar-list li:last-child button { border-bottom: 0; }
+.locbar-list button:active { background: var(--chip-soft); }
+.locbar-li-ic { width: 28px; flex: none; text-align: center; color: var(--gold); font-weight: 800; }
+.locbar-li-ic .icon { width: 18px; height: 18px; }
+.locbar-li-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.locbar-li-text strong { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.locbar-li-text > span[dir="ltr"] { font-size: 12.5px; color: var(--h-soft); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-night] .locbar-form { border-color: var(--h-soft); }

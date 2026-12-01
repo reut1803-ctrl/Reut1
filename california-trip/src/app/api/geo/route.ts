@@ -156,6 +156,11 @@ export async function POST(req: Request) {
     if (body.action === "details" && body.name && typeof body.lat === "number" && typeof body.lng === "number") {
       return ok({ results: await details({ name: body.name.slice(0, 120), enName: body.enName?.slice(0, 120), wiki: body.wiki?.slice(0, 120), lat: body.lat, lng: body.lng }) });
     }
+    if (body.action === "suggest") {
+      const q = (body.q ?? "").trim().slice(0, 120);
+      if (q.length < 3) return ok({ results: [] });
+      return ok({ results: await photon(q, body.bbox) });
+    }
     if (body.action === "area" && body.bbox && (body.kind === "kosher" || body.kind === "jewish")) {
       return ok({ results: await area(body.kind, body.bbox) });
     }

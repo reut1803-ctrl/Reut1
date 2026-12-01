@@ -159,3 +159,27 @@ export async function searchArea(kind: Poi["kind"], b: Bbox): Promise<Poi[]> {
   } catch { /* ננסה ישירות */ }
   return searchAreaDirect(kind, b);
 }
+
+/** השלמה אוטומטית של כתובות בזמן הקלדה (Photon דרך השרת שלנו; גיבוי ישיר) */
+export async function suggestPlaces(q: string, near?: { lat: number; lng: number }): Promise<Place[]> {
+  const terms = toSearchTerms(q);
+  if (terms.length < 3) return [];
+  const bbox = near ? { s: near.lat - 0.6, n: near.lat + 0.6, w: near.lng - 0.8, e: near.lng + 0.8 } : undefined;
+  try {
+    const r = await viaServer<Place[]>({ action: "suggest", q: terms, bbox });
+    if (r) return r;
+  } catch { /* ננסה ישירות */ }
+  const lat = near?.lat ?? 37.7749;
+  const lng = near?.lng ?? -122.4194;
+  const res = await fetch(`https://photon.komoot.io/api/?limit=6&lang=en&lat=${lat}&lon=${lng}&q=${encodeURIComponent(terms)}`);
+  if (!res.ok) throw new Error("suggest failed");
+  const d = (await res.json()) as { features: { geometry: { coordinates: [number, number] }; properties: Record<string, string> }[] };
+  return d.features
+    .filter((f) => !f.properties.countrycode || f.properties.countrycode === "US")
+    .map((f) => {
+      const p = f.properties;
+      const name = p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || terms;
+      const address = [name, [p.housenumber, p.street].filter(Boolean).join(" "), p.city, p.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+      return { name, nameEn: name, address, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+    });
+}

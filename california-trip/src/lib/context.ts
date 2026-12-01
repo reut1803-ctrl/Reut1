@@ -5,7 +5,17 @@ import { SF_CENTER } from "@/content/sfGuide";
 
 // ---------- מיקום ----------
 
-export type Origin = { lat: number; lng: number; source: "gps" | "sf" };
+export type Origin = { lat: number; lng: number; source: "gps" | "sf" | "custom"; label?: string };
+
+/** "ממך" / "מ-Pier 39" / "ממרכז סן פרנסיסקו" — לכתוב ליד זמן הנסיעה */
+export function fromText(o: Origin): string {
+  if (o.source === "gps") return "ממך";
+  if (o.source === "custom" && o.label) {
+    const short = o.label.split(",")[0].trim();
+    return `מ־${short.length > 28 ? short.slice(0, 27) + "…" : short}`;
+  }
+  return "ממרכז סן פרנסיסקו";
+}
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371;

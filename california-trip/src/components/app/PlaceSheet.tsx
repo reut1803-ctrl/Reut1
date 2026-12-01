@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type PointerEvent as RPoin
 import { gsap } from "@/lib/gsap";
 import { useRows, useTripCtx, useTripToday } from "@/lib/tripContext";
 import { hoursLines, placeDetails, type PlaceDetails } from "@/lib/details";
-import { driveHours, formatDrive, type Origin } from "@/lib/context";
+import { driveHours, formatDrive, fromText, type Origin } from "@/lib/context";
 import { wazeUrl } from "@/lib/places";
 import type { Spot } from "@/content/sfGuide";
 import Icon from "./Icon";
@@ -160,7 +160,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
             <h2 id="sheet-title">{shown.name}</h2>
             {enName && <p className="sheet-en" dir="ltr">{enName}</p>}
             <div className="sheet-chips">
-              <span className="chip-soft"><Icon name="route" />{formatDrive(drive)} נסיעה{origin.source === "gps" ? " ממך" : ""}</span>
+              <span className="chip-soft"><Icon name="route" />{formatDrive(drive)} נסיעה {fromText(origin)}</span>
               {s && <span className="chip-soft">כ-{s.hours >= 1 ? `${s.hours} שע׳` : `${Math.round(s.hours * 60)} דק׳`} במקום</span>}
               {s?.indoor && <span className="chip-soft">מקורה</span>}
               {s?.entry && <span className={`chip-soft ${ENTRY[s.entry].cls}`}>{ENTRY[s.entry].label}</span>}

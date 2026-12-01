@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { prefsOf, useRows, useTripCtx } from "@/lib/tripContext";
-import { formatDrive, jewishCalendar, driveHours, useOrigin, useShabbat, useWeather, type JewishDay } from "@/lib/context";
+import { formatDrive, fromText, jewishCalendar, driveHours, useOrigin, useShabbat, useWeather, type JewishDay, type Origin } from "@/lib/context";
+import LocationBar from "../app/LocationBar";
+import { hasHebrew } from "@/lib/names";
+import type { Place } from "@/lib/places";
 import { rank, freeHours, isShabbatNow, type Prefs, type Rec } from "@/lib/recommend";
 import { CATS, INTERESTS, KIDS, SPOTS, type GuideCat, type Spot } from "@/content/sfGuide";
 import { mapsSearchUrl, wazeUrl } from "@/lib/places";
@@ -15,6 +18,7 @@ import EnName from "../app/EnName";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
 type Saved = { id: string };
+const ORIGIN_KEY = "ct-discover-origin";
 
 const PACES: { id: Prefs["pace"]; label: string }[] = [
   { id: "calm", label: "רגוע" },
@@ -22,7 +26,7 @@ const PACES: { id: Prefs["pace"]; label: string }[] = [
   { id: "active", label: "הרבה חוויות" },
 ];
 
-function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot) => void }) {
+function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot) => void; from: string }) {
   const { store } = useTripCtx();
   const { user } = useAuth();
   const w = wazeUrl({ lat: spot.lat, lng: spot.lng });
@@ -49,7 +53,7 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen }: { spot: Spot
             <Icon name="heart" />
           </button>
         </div>
-        <span className="spot-meta">{formatDrive(drive)} נסיעה · כ-{spot.hours >= 1 ? `${spot.hours} שע׳` : `${Math.round(spot.hours * 60)} דק׳`} במקום{spot.indoor ? " · מקורה" : ""}</span>
+        <span className="spot-meta">{formatDrive(drive)} נסיעה {from} · כ-{spot.hours >= 1 ? `${spot.hours} שע׳` : `${Math.round(spot.hours * 60)} דק׳`} במקום{spot.indoor ? " · מקורה" : ""}</span>
         <p className="spot-why">{spot.why}</p>
         {reasons && reasons.length > 0 && (
           <div className="reasons">{reasons.filter((r) => !r.startsWith("נסיעה")).slice(0, 3).map((r) => <span key={r} className="reason">{r}</span>)}</div>
@@ -144,7 +148,25 @@ export default function DiscoverView() {
   const { tripDoc, store } = useTripCtx();
   const savedRows = useRows<Saved>("saved");
   const saved = useMemo(() => new Set((savedRows ?? []).map((r) => r.id)), [savedRows]);
-  const { origin, locate } = useOrigin();
+  const { origin: deviceOrigin, locate } = useOrigin();
+  // כתובת שהוקלדה ידנית גוברת על המיקום של הטלפון (נשמרת במכשיר הזה)
+  const [custom, setCustom] = useState<Origin | null>(null);
+  useEffect(() => {
+    try { const raw = localStorage.getItem(ORIGIN_KEY); if (raw) setCustom(JSON.parse(raw)); } catch { /* */ }
+  }, []);
+  const origin: Origin = custom ?? deviceOrigin;
+  const from = fromText(origin);
+  function pickOrigin(p: Place) {
+    const label = p.nameEn && !hasHebrew(p.name) ? p.nameEn : p.name;
+    const o: Origin = { lat: p.lat, lng: p.lng, source: "custom", label };
+    setCustom(o);
+    try { localStorage.setItem(ORIGIN_KEY, JSON.stringify(o)); } catch { /* */ }
+  }
+  function backToGps() {
+    setCustom(null);
+    try { localStorage.removeItem(ORIGIN_KEY); } catch { /* */ }
+    locate();
+  }
   const { weather, failed } = useWeather(origin.lat, origin.lng);
   const shabbat = useShabbat(origin.lat, origin.lng);
   const [prefs, setPrefs] = useState<Prefs>(prefsOf(tripDoc));
@@ -201,10 +223,8 @@ export default function DiscoverView() {
       <div className="ctx-strip glass">
         <span className="ctx-item">{weather ? <><strong>{weather.temp}°</strong> {weather.label}{weather.rainSoon && weather.kind !== "rain" ? " · גשם בקרוב" : ""}</> : failed ? "מזג אוויר לא זמין" : "בודקים מזג אוויר…"}</span>
         <span className="ctx-item">{free.limit === "shabbat" ? `עד שבת: ${formatDrive(free.hours)}` : `זמן פנוי היום: ${formatDrive(free.hours)}`}</span>
-        <button type="button" className="ctx-item ctx-btn" onClick={locate}>
-          <Icon name="pin" />{origin.source === "gps" ? "לפי המיקום שלכם" : "סביב סן פרנסיסקו · מיקום שלי"}
-        </button>
       </div>
+      <LocationBar origin={origin} onPick={pickOrigin} onGps={backToGps} />
 
       <section className="stack-sm" aria-labelledby="now-title">
         <div className="row-between">
@@ -217,7 +237,7 @@ export default function DiscoverView() {
         ) : recs.length === 0 ? (
           <div className="empty glass"><p>אין מקומות בטווח הנסיעה שבחרתם. הגדילו את ״עד כמה רחוק״.</p></div>
         ) : (
-          recs.slice(0, 4).map((r, i) => <SpotCard key={r.spot.id} spot={r.spot} drive={r.drive} reasons={r.reasons} saved={saved.has(r.spot.id)} rank={i + 1} onOpen={openSpot} />)
+          recs.slice(0, 4).map((r, i) => <SpotCard key={r.spot.id} spot={r.spot} drive={r.drive} reasons={r.reasons} saved={saved.has(r.spot.id)} rank={i + 1} onOpen={openSpot} from={from} />)
         )}
       </section>
 
@@ -233,7 +253,7 @@ export default function DiscoverView() {
         {list
           .map((s) => ({ s, d: driveHours(origin, s) }))
           .sort((a, b) => a.d - b.d)
-          .map(({ s, d }) => <SpotCard key={s.id} spot={s} drive={d} saved={saved.has(s.id)} onOpen={openSpot} />)}
+          .map(({ s, d }) => <SpotCard key={s.id} spot={s} drive={d} saved={saved.has(s.id)} onOpen={openSpot} from={from} />)}
         <div className="act-actions">
           <a className="chip-btn" href={mapsSearchUrl("kosher restaurant", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">מסעדות כשרות קרובות</a>
           <a className="chip-btn" href={mapsSearchUrl("Chabad", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">✡ בית חב״ד קרוב</a>
