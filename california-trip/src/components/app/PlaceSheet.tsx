@@ -8,10 +8,11 @@ import { driveHours, formatDrive, fromText, type Origin } from "@/lib/context";
 import { wazeUrl } from "@/lib/places";
 import type { Spot } from "@/content/sfGuide";
 import Icon from "./Icon";
+import HoursText from "./HoursText";
 import { snapshotOf } from "@/lib/regionPlaces";
 import { useAuth } from "@/lib/auth";
 
-export type SheetPlace = { name: string; enName?: string; lat: number; lng: number; spot?: Spot; label?: string; address?: string };
+export type SheetPlace = { name: string; enName?: string; lat: number; lng: number; spot?: Spot; label?: string; address?: string; /** לפתוח ישר את "הוספה למסלול" */ plan?: boolean };
 
 const ENTRY: Record<NonNullable<Spot["entry"]>, { label: string; cls: string }> = {
   free: { label: "כניסה חינם", cls: "entry--free" },
@@ -87,7 +88,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
     setShown(place);
     setD(null);
     setImgOk(false);
-    setPlanning(false);
+    setPlanning(!!place.plan);
     setAdded(false);
     setLoading(true);
     placeDetails({ name: place.name, enName: place.enName ?? place.spot?.titleEn, wiki: place.spot?.wiki, lat: place.lat, lng: place.lng })
@@ -142,7 +143,9 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
   const drive = driveHours(origin, shown);
   const saved = !!s && (savedRows ?? []).some((r) => r.id === s.id);
   const w = wazeUrl({ lat: shown.lat, lng: shown.lng });
-  const hours = d?.hours ? hoursLines(d.hours) : null;
+  const rawHours = d?.hours ?? s?.hoursRaw;
+  const hours = rawHours ? hoursLines(rawHours) : null;
+  const address = shown.address ?? s?.addr;
 
   return (
     <div className="sheet-root" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -181,7 +184,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
               <span className="sheet-card-t">שעות פתיחה</span>
               {loading && !d ? <p className="hint">בודקים…</p> : hours ? (
                 <>
-                  <ul className="hours">{hours.map((h, i) => <li key={i} dir="auto">{h}</li>)}</ul>
+                  <ul className="hours">{hours.map((h, i) => <li key={i}><HoursText text={h} /></li>)}</ul>
                   <small className="hint">לפי OpenStreetMap — שעות משתנות בחגים ובעונות</small>
                 </>
               ) : <p>{s?.hoursNote ?? "לא מצאנו שעות מעודכנות למקום הזה."}</p>}
@@ -193,9 +196,9 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
           </div>
 
           {s?.tip && <p className="sheet-tip sheet-anim"><strong>טיפ:</strong> {s.tip}</p>}
-          {(d?.phone || shown.address) && (
+          {(d?.phone || address) && (
             <div className="sheet-contact sheet-anim">
-              {shown.address && <p><Icon name="pin" />{shown.address.split(",").slice(0, 3).join(",")}</p>}
+              {address && <p dir="auto"><Icon name="pin" />{address.split(",").slice(0, 3).join(",")}</p>}
               {d?.phone && <p dir="ltr" className="phone">{d.phone}</p>}
             </div>
           )}

@@ -7,12 +7,18 @@ import { useEffect, useState } from "react";
 import { SPOTS, type Interest, type KidsMood, type Spot } from "@/content/sfGuide";
 import { driveHours, type Origin } from "./context";
 import { viaServer } from "./places";
+import { KOSHER_FRIENDLY_BRANDS, nearbyQuery, parseNearby, type NearbyRaw } from "./nearbyQuery";
 
 /** סוג מקום — לסינון */
-export type Kind = "nature" | "beach" | "kids" | "museum" | "views" | "attraction";
+export type Kind = "nature" | "beach" | "kids" | "museum" | "views" | "attraction" | "playground" | "kosher" | "shopping" | "library" | "indoorplay";
 
 export const KINDS: { id: Kind | "all"; label: string }[] = [
   { id: "all", label: "הכל" },
+  { id: "playground", label: "גני שעשועים" },
+  { id: "kosher", label: "כשר" },
+  { id: "shopping", label: "קניות ורחובות" },
+  { id: "library", label: "ספריות" },
+  { id: "indoorplay", label: "משחקיות מקורות" },
   { id: "nature", label: "טבע ופארקים" },
   { id: "beach", label: "חופים ומים" },
   { id: "kids", label: "משחק ובעלי חיים" },
@@ -21,7 +27,8 @@ export const KINDS: { id: Kind | "all"; label: string }[] = [
   { id: "attraction", label: "אטרקציות" },
 ];
 
-export type RegionPlace = Spot & { kinds: Kind[]; source: "guide" | "osm"; quality: number };
+/** quiet = מקום שירות (סופרמרקט, בית כנסת) — מופיע רק כשבוחרים את הסוג שלו, לא ב"הכל" */
+export type RegionPlace = Spot & { kinds: Kind[]; source: "guide" | "osm"; quality: number; quiet?: boolean };
 
 /** אזורים נפוצים — בחירה מהירה */
 export const QUICK_REGIONS: { name: string; lat: number; lng: number }[] = [
@@ -56,18 +63,37 @@ function guideKinds(s: Spot): Kind[] {
   if (s.interests.includes("museums")) k.add("museum");
   if (s.interests.includes("views")) k.add("views");
   if (s.cat === "kids" || s.interests.includes("animals") || s.interests.includes("rides")) k.add("kids");
-  if (s.cat === "city" || s.cat === "daytrip") k.add("attraction");
+  if ((s.cat === "city" || s.cat === "daytrip") && !s.kindsHint) k.add("attraction");
+  for (const h of s.kindsHint ?? []) k.add(h as Kind);
+  if (s.indoor && s.cat === "kids" && s.kids.includes("play")) k.add("indoorplay");
   return [...k];
 }
 
 // ---------- OpenStreetMap → מקום ----------
 
-type Raw = { id: string; name: string; nameEn: string | null; lat: number; lng: number; tags: Record<string, string> };
+type Raw = NearbyRaw;
 
-type Profile = { kinds: Kind[]; interests: Interest[]; kids: KidsMood[]; indoor: boolean; best: Spot["best"]; hours: number; why: string; base: number };
+type Profile = { kinds: Kind[]; interests: Interest[]; kids: KidsMood[]; indoor: boolean; best: Spot["best"]; hours: number; why: string; base: number; typeHe?: string; tip?: string; quiet?: boolean };
+
+const KOSHER_TIP = "לוודא תעודת כשרות עדכנית במקום לפני שמזמינים.";
 
 function profileOf(t: Record<string, string>): Profile | null {
-  const tour = t.tourism, lei = t.leisure, nat = t.natural, hist = t.historic;
+  const tour = t.tourism, lei = t.leisure, nat = t.natural, hist = t.historic, am = t.amenity, shop = t.shop;
+  // כשר — קודם לכל השאר (מסעדה, בית קפה, מאפייה או חנות)
+  if (t["diet:kosher"] === "yes" || t["diet:kosher"] === "only" || /kosher/i.test(t.cuisine ?? "")) {
+    const type = am === "cafe" ? "בית קפה כשר" : shop === "bakery" ? "מאפייה כשרה" : /sushi/i.test(t.cuisine ?? "") ? "סושי כשר" : shop === "supermarket" || shop === "convenience" || shop === "deli" ? "חנות מוצרים כשרים" : am === "fast_food" ? "אוכל מהיר כשר" : "מסעדה כשרה";
+    return { kinds: ["kosher"], interests: ["food"], kids: ["calm"], indoor: true, best: "any", hours: 0.75, why: `${type} באזור — לפי המידע במפה הפתוחה.`, base: 7, typeHe: type, tip: KOSHER_TIP };
+  }
+  if (am === "place_of_worship" && t.religion === "jewish") {
+    const chabad = /chabad|lubavitch/i.test(`${t.name} ${t.denomination ?? ""}`);
+    return { kinds: ["kosher"], interests: [], kids: [], indoor: true, best: "any", hours: 0.5, why: chabad ? "בית חב״ד — אפשר לשאול שם על אוכל כשר, מניין ושבת באזור." : "בית כנסת — אפשר לשאול שם על אוכל כשר ומניין באזור.", base: 4, typeHe: chabad ? "בית חב״ד" : "בית כנסת", quiet: true };
+  }
+  if (shop === "supermarket" && t.brand && KOSHER_FRIENDLY_BRANDS.includes(t.brand)) {
+    return { kinds: ["kosher", "shopping"], interests: ["food"], kids: [], indoor: true, best: "any", hours: 0.5, why: "סופרמרקט גדול עם הרבה מוצרים בהשגחה (סימוני OU, OK, Kof-K ועוד).", base: 3, typeHe: "סופרמרקט — מוצרים כשרים", tip: "לבדוק את סימון הכשרות על כל מוצר — לא כל המוצרים כשרים.", quiet: true };
+  }
+  if (am === "library") return { kinds: ["library", "kids"], interests: [], kids: ["calm"], indoor: true, best: "any", hours: 1, why: "ספרייה ציבורית עם פינת ילדים — מקום שקט וחמים, גם ביום גשום.", base: 5, typeHe: "ספרייה ציבורית", tip: "בהרבה ספריות יש שעת סיפור (Storytime) לילדים — לבדוק בלוח באתר הספרייה." };
+  if (lei === "indoor_play" || lei === "trampoline_park") return { kinds: ["indoorplay", "kids"], interests: ["rides"], kids: ["play"], indoor: true, best: "any", hours: 1.5, why: lei === "trampoline_park" ? "פארק טרמפולינות מקורה — לפרוק אנרגיה ביום קר או גשום." : "משחקייה מקורה — מושלמת ליום קר או גשום.", base: 6, typeHe: lei === "trampoline_park" ? "פארק טרמפולינות" : "משחקייה מקורה" };
+  if (shop === "mall" || shop === "department_store") return { kinds: ["shopping"], interests: ["city"], kids: ["calm"], indoor: shop === "department_store", best: "any", hours: 1.5, why: shop === "mall" ? "מרכז קניות באזור." : "חנות כלבו גדולה.", base: shop === "mall" ? 5 : 2, typeHe: shop === "mall" ? "מרכז קניות" : "חנות כלבו" };
   if (tour === "aquarium") return { kinds: ["kids", "museum"], interests: ["animals", "museums"], kids: ["animals", "science", "water"], indoor: true, best: "any", hours: 2.5, why: "אקווריום — דגים ויצורי ים מקרוב, גם ביום גשום.", base: 5 };
   if (tour === "zoo") return { kinds: ["kids"], interests: ["animals"], kids: ["animals", "play"], indoor: false, best: "morning", hours: 2.5, why: "גן חיות — מקום מעולה לבנות.", base: 5 };
   if (tour === "theme_park" || lei === "water_park") return { kinds: ["kids", "attraction"], interests: ["rides"], kids: ["play", ...(lei === "water_park" ? (["water"] as KidsMood[]) : [])], indoor: false, best: "any", hours: 3, why: lei === "water_park" ? "פארק מים — משחקי מים לכל המשפחה." : "פארק שעשועים עם מתקנים.", base: 5 };
@@ -79,7 +105,7 @@ function profileOf(t: Record<string, string>): Profile | null {
   if (t.man_made === "lighthouse" || hist === "lighthouse") return { kinds: ["views", "attraction"], interests: ["views"], kids: ["calm"], indoor: false, best: "afternoon", hours: 0.75, why: "מגדלור — נוף לים.", base: 3 };
   if (lei === "nature_reserve") return { kinds: ["nature"], interests: ["nature", "walks"], kids: ["calm"], indoor: false, best: "morning", hours: 2, why: "שמורת טבע — שבילי הליכה בטבע.", base: 3 };
   if (lei === "garden") return { kinds: ["nature"], interests: ["nature", "walks"], kids: ["calm"], indoor: false, best: "any", hours: 1, why: "גן — מקום רגוע לטייל.", base: 2 };
-  if (lei === "playground") return { kinds: ["kids"], interests: [], kids: ["play"], indoor: false, best: "any", hours: 1, why: "מגרש משחקים.", base: 2 };
+  if (lei === "playground") return { kinds: ["playground", "kids"], interests: [], kids: ["play"], indoor: (t.indoor === "yes"), best: "any", hours: 1, why: (t.indoor === "yes") ? "משחקייה מקורה." : "גן שעשועים שכונתי — מגלשות, נדנדות ומקום לרוץ.", base: 3, typeHe: (t.indoor === "yes") ? "משחקייה מקורה" : "גן שעשועים" };
   if (lei === "park") return { kinds: ["nature"], interests: ["nature", "walks"], kids: ["play", "calm"], indoor: false, best: "any", hours: 1.5, why: "פארק — מקום לרוץ, לשחק ולנוח.", base: 1 };
   if (lei === "marina") return { kinds: ["beach", "views"], interests: ["walks", "views"], kids: ["calm"], indoor: false, best: "afternoon", hours: 1, why: "מרינה וטיילת ליד המים.", base: 2 };
   if (hist === "fort" || hist === "monument") return { kinds: ["attraction"], interests: ["city"], kids: [], indoor: false, best: "any", hours: 0.75, why: "אתר היסטורי.", base: 2 };
@@ -87,14 +113,30 @@ function profileOf(t: Record<string, string>): Profile | null {
   return null;
 }
 
+const TYPE_HE: [(t: Record<string, string>) => boolean, string][] = [
+  [(t) => t.tourism === "aquarium", "אקווריום"], [(t) => t.tourism === "zoo", "גן חיות"], [(t) => t.leisure === "water_park", "פארק מים"],
+  [(t) => t.tourism === "theme_park", "פארק שעשועים"], [(t) => t.tourism === "museum", "מוזיאון"], [(t) => t.tourism === "gallery", "גלריה"],
+  [(t) => t.natural === "beach", "חוף"], [(t) => t.tourism === "viewpoint", "תצפית"], [(t) => t.natural === "peak", "פסגה"],
+  [(t) => t.man_made === "lighthouse" || t.historic === "lighthouse", "מגדלור"], [(t) => t.leisure === "nature_reserve", "שמורת טבע"],
+  [(t) => t.leisure === "garden", "גן"], [(t) => t.leisure === "playground", "גן שעשועים"], [(t) => t.leisure === "park", "פארק"],
+  [(t) => t.leisure === "marina", "מרינה"], [(t) => !!t.historic, "אתר היסטורי"], [(t) => t.tourism === "attraction", "אטרקציה"],
+];
+
+function addressOf(t: Record<string, string>): string | undefined {
+  const street = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+  const full = [street, t["addr:city"]].filter(Boolean).join(", ");
+  return street ? full : undefined;
+}
+
 function toPlace(r: Raw): RegionPlace | null {
   // מקומות פרטיים / סגורים לציבור — לא מציגים (בשני המסלולים: דרך השרת ובגיבוי הישיר)
   if (r.tags.access === "private" || r.tags.access === "no") return null;
   const p = profileOf(r.tags);
   if (!p) return null;
+  const typeHe = p.typeHe ?? TYPE_HE.find(([test]) => test(r.tags))?.[1];
   const wiki = r.tags.wikipedia?.startsWith("en:") ? r.tags.wikipedia.slice(3) : undefined;
   // איכות: מקומות מוכרים (ויקיפדיה/אתר) עולים למעלה, פארקים שכונתיים קטנים יורדים
-  const quality = p.base + (r.tags.wikipedia || r.tags.wikidata ? 3 : 0) + (r.tags.website ? 1 : 0);
+  const quality = p.base + (r.tags.wikipedia || r.tags.wikidata ? 3 : 0) + (r.tags.website ? 1 : 0) + (r.tags.opening_hours ? 1 : 0);
   const entry = r.tags.fee === "no" ? "free" : r.tags.fee === "yes" ? "paid" : undefined;
   return {
     id: `osm-${r.id}`,
@@ -113,31 +155,31 @@ function toPlace(r: Raw): RegionPlace | null {
     why: p.why,
     wiki,
     entry,
+    tip: p.tip,
+    typeHe,
+    addr: addressOf(r.tags),
+    hoursRaw: r.tags.opening_hours,
     kinds: p.kinds,
     source: "osm",
     quality,
+    quiet: p.quiet,
   };
 }
 
 // ---------- טעינה ----------
 
 async function fetchNearby(lat: number, lng: number, radiusKm: number): Promise<Raw[]> {
-  const key = `nb:${lat.toFixed(2)},${lng.toFixed(2)},${Math.round(radiusKm)}`;
+  const key = `nb2:${lat.toFixed(2)},${lng.toFixed(2)},${Math.round(radiusKm)}`;
   try { const c = sessionStorage.getItem(key); if (c) return JSON.parse(c); } catch { /* */ }
   let v: Raw[] | null = null;
   try { v = await viaServer<Raw[]>({ action: "nearby", lat, lng, radiusKm }); } catch { v = null; }
   if (!v) {
     // גיבוי (למשל בתצוגה מקדימה, בלי שרת): ישירות מ-OpenStreetMap
     const r = Math.round(Math.min(30, Math.max(3, radiusKm)) * 1000);
-    const A = `(around:${r},${lat.toFixed(5)},${lng.toFixed(5)})`;
-    const q = `[out:json][timeout:25];(nwr${A}["tourism"~"^(attraction|museum|zoo|aquarium|viewpoint|theme_park|gallery)$"]["name"];nwr${A}["leisure"~"^(park|playground|nature_reserve|garden|water_park|marina)$"]["name"];nwr${A}["natural"~"^(beach|peak)$"]["name"];nwr${A}["man_made"="lighthouse"]["name"];);out center tags 250;`;
-    const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+    const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(nearbyQuery(lat, lng, r)), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
     if (!res.ok) throw new Error("overpass");
-    const d = (await res.json()) as { elements: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] };
-    v = d.elements.flatMap((el) => {
-      const la = el.lat ?? el.center?.lat, lo = el.lon ?? el.center?.lon, t = el.tags ?? {};
-      return typeof la === "number" && typeof lo === "number" && t.name ? [{ id: `${el.type}/${el.id}`, name: t["name:he"] || t.name, nameEn: t["name:en"] || t.name, lat: la, lng: lo, tags: t }] : [];
-    });
+    const d = (await res.json()) as { elements: Parameters<typeof parseNearby>[0] };
+    v = parseNearby(d.elements);
   }
   try { sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* */ }
   return v;
@@ -162,10 +204,15 @@ export function useRegionPlaces(origin: Origin, radiusH: number): { places: Regi
     fetchNearby(origin.lat, origin.lng, km)
       .then((raw) => {
         if (off) return;
-        const list = raw.map(toPlace).filter((x): x is RegionPlace => !!x)
-          .sort((a, b) => b.quality - a.quality)
-          .slice(0, 60);
-        setOsm(list);
+        const all = raw.map(toPlace).filter((x): x is RegionPlace => !!x)
+          .sort((a, b) => b.quality - a.quality);
+        // מכסה לכל סוג — כדי שפארקים לא ידחקו החוצה ספריות, כשר וקניות
+        const pick = new Map<string, RegionPlace>();
+        for (const k of KINDS) {
+          if (k.id === "all") continue;
+          all.filter((p) => p.kinds[0] === k.id || p.kinds.includes(k.id as Kind)).slice(0, 14).forEach((p) => pick.set(p.id, p));
+        }
+        setOsm([...pick.values()].sort((a, b) => b.quality - a.quality));
       })
       .catch(() => { if (!off) { setFailed(true); setOsm([]); } });
     return () => { off = true; };
@@ -175,7 +222,16 @@ export function useRegionPlaces(origin: Origin, radiusH: number): { places: Regi
   const inRange = (p: { lat: number; lng: number }) => driveHours(origin, p) <= radiusH + 0.05;
   const guideIn = guide.filter(inRange);
   // מקום מ-OSM שכבר קיים במדריך (באותו מקום) — לא מציגים פעמיים
-  const osmIn = (osm ?? []).filter(inRange).filter((p) => !guideIn.some((g) => Math.abs(g.lat - p.lat) < 0.003 && Math.abs(g.lng - p.lng) < 0.003));
+  // (צמוד ממש — או קרוב ועם מילה משותפת בשם; כך מקום שכן ושונה לא נבלע)
+  const words = (x: string) => new Set(x.toLowerCase().split(/[^a-z0-9\u0590-\u05ff]+/).filter((w) => w.length > 3));
+  const same = (g: RegionPlace, p: RegionPlace) => {
+    const dLat = Math.abs(g.lat - p.lat), dLng = Math.abs(g.lng - p.lng);
+    if (dLat < 0.0008 && dLng < 0.0008) return true;
+    if (dLat > 0.004 || dLng > 0.004) return false;
+    const gw = words(`${g.en} ${g.titleEn ?? ""}`);
+    return [...words(`${p.name} ${p.en}`)].some((w) => gw.has(w));
+  };
+  const osmIn = (osm ?? []).filter(inRange).filter((p) => !guideIn.some((g) => same(g, p)));
   const places = [...guideIn, ...osmIn];
 
   const state: RegionState = osm === null ? "loading" : failed ? "guide-only" : places.length === 0 ? "empty" : "ok";
@@ -184,13 +240,17 @@ export function useRegionPlaces(origin: Origin, radiusH: number): { places: Regi
 
 // ---------- שמירה בלב: "צילום" של המקום, כדי שגם מקום מכל אזור יופיע ביומן ----------
 
-export type SpotSnap = Pick<Spot, "name" | "en" | "lat" | "lng" | "cat" | "interests" | "kids" | "indoor" | "best" | "hours" | "why"> & Partial<Pick<Spot, "titleEn" | "wiki" | "entry">>;
+export type SpotSnap = Pick<Spot, "name" | "en" | "lat" | "lng" | "cat" | "interests" | "kids" | "indoor" | "best" | "hours" | "why"> & Partial<Pick<Spot, "titleEn" | "wiki" | "entry" | "addr" | "hoursRaw" | "typeHe" | "tip">>;
 
 export function snapshotOf(s: Spot): SpotSnap {
   const snap: SpotSnap = { name: s.name, en: s.en, lat: s.lat, lng: s.lng, cat: s.cat, interests: s.interests, kids: s.kids, indoor: s.indoor, best: s.best, hours: s.hours, why: s.why };
   if (s.titleEn) snap.titleEn = s.titleEn;
   if (s.wiki) snap.wiki = s.wiki;
   if (s.entry) snap.entry = s.entry;
+  if (s.addr) snap.addr = s.addr;
+  if (s.hoursRaw) snap.hoursRaw = s.hoursRaw;
+  if (s.typeHe) snap.typeHe = s.typeHe;
+  if (s.tip) snap.tip = s.tip;
   return snap;
 }
 

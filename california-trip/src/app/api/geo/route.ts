@@ -3,6 +3,7 @@
 // מהשרת אפשר להזדהות כראוי, ויש גיבוי אם שירות אחד לא עונה. רק חברי הטיול יכולים להשתמש בו.
 
 import { firebaseConfig } from "@/lib/firebase-config";
+import { nearbyQuery, parseNearby, type NearbyRaw } from "@/lib/nearbyQuery";
 import { TRIP_ID } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -146,7 +147,6 @@ async function details(b: { name: string; enName?: string; wiki?: string; lat: n
 
 // ---------- מקומות בילוי באזור (לכל עיר ושכונה, לא רק סן פרנסיסקו) ----------
 
-type NearbyRaw = { id: string; name: string; nameEn: string | null; lat: number; lng: number; tags: Record<string, string> };
 const nearbyCache = new Map<string, { at: number; v: NearbyRaw[] }>();
 
 async function nearby(lat: number, lng: number, radiusKm: number): Promise<NearbyRaw[]> {
@@ -154,35 +154,14 @@ async function nearby(lat: number, lng: number, radiusKm: number): Promise<Nearb
   const key = `${lat.toFixed(2)},${lng.toFixed(2)},${r}`;
   const hit = nearbyCache.get(key);
   if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
-  const A = `(around:${r},${lat.toFixed(5)},${lng.toFixed(5)})`;
-  const query = `[out:json][timeout:25];(
-nwr${A}["tourism"~"^(attraction|museum|zoo|aquarium|viewpoint|theme_park|gallery)$"]["name"];
-nwr${A}["leisure"~"^(park|playground|nature_reserve|garden|water_park|marina)$"]["name"];
-nwr${A}["natural"~"^(beach|peak)$"]["name"];
-nwr${A}["man_made"="lighthouse"]["name"];
-nwr${A}["historic"~"^(lighthouse|fort|monument)$"]["name"];
-);out center tags 250;`;
+  const query = nearbyQuery(lat, lng, r);
   let lastErr: unknown;
   for (const url of OVERPASS) {
     try {
-      const res = await withTimeout(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA } }, 20000);
+      const res = await withTimeout(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA } }, 22000);
       if (!res.ok) throw new Error(`overpass ${res.status}`);
-      const d = (await res.json()) as { elements: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] };
-      const seen = new Set<string>();
-      const v = d.elements.flatMap((el) => {
-        const la = el.lat ?? el.center?.lat;
-        const lo = el.lon ?? el.center?.lon;
-        const t = el.tags ?? {};
-        if (typeof la !== "number" || typeof lo !== "number" || !t.name) return [];
-        if (t.access === "private" || t.access === "no") return [];
-        const k = t.name.toLowerCase();
-        if (seen.has(k)) return [];
-        seen.add(k);
-        // רק התגיות שצריך — כדי שהתשובה תהיה קלה
-        const keep = ["tourism", "leisure", "natural", "man_made", "historic", "wikipedia", "wikidata", "website", "fee", "opening_hours", "indoor", "building", "access", "name:he", "name:en"];
-        const tags = Object.fromEntries(Object.entries(t).filter(([key]) => keep.includes(key)));
-        return [{ id: `${el.type}/${el.id}`, name: t["name:he"] || t.name, nameEn: t["name:en"] || t.name, lat: la, lng: lo, tags }];
-      });
+      const d = (await res.json()) as { elements: Parameters<typeof parseNearby>[0] };
+      const v = parseNearby(d.elements);
       nearbyCache.set(key, { at: Date.now(), v });
       return v;
     } catch (e) { lastErr = e; }

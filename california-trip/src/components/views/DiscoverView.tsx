@@ -5,6 +5,7 @@ import { prefsOf, useRows, useTripCtx } from "@/lib/tripContext";
 import { formatDrive, fromText, jewishCalendar, driveHours, useOrigin, useShabbat, useWeather, type JewishDay, type Origin } from "@/lib/context";
 import LocationBar from "../app/LocationBar";
 import { hasHebrew } from "@/lib/names";
+import { hoursLines } from "@/lib/details";
 import type { Place } from "@/lib/places";
 import { rank, freeHours, isShabbatNow, type Prefs, type Rec } from "@/lib/recommend";
 import { CATS, INTERESTS, KIDS, type Spot } from "@/content/sfGuide";
@@ -17,6 +18,7 @@ import { useAuth } from "@/lib/auth";
 import Link from "next/link";
 import PlaceSheet, { SpotImage, type SheetPlace } from "../app/PlaceSheet";
 import EnName from "../app/EnName";
+import HoursText from "../app/HoursText";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
 const ORIGIN_KEY = "ct-discover-origin";
@@ -27,7 +29,16 @@ const PACES: { id: Prefs["pace"]; label: string }[] = [
   { id: "active", label: "הרבה חוויות" },
 ];
 
-function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot) => void; from: string }) {
+/** שעות קצרות לכרטיס: היום הנוכחי אם אפשר, אחרת השורה הראשונה */
+function shortHours(raw?: string) {
+  if (!raw) return null;
+  const lines = hoursLines(raw);
+  if (lines.length === 0) return null;
+  const shown = lines.slice(0, 2);
+  return <>{shown.map((l, i) => <span key={i}>{i > 0 && " · "}<HoursText text={l} /></span>)}{lines.length > 2 && " …"}</>;
+}
+
+function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot, plan?: boolean) => void; from: string }) {
   const { store } = useTripCtx();
   const { user } = useAuth();
   const w = wazeUrl({ lat: spot.lat, lng: spot.lng });
@@ -41,7 +52,8 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot
       <div className="spot-content">
         <div className="spot-head">
           <button type="button" className="spot-title" onClick={() => onOpen(spot)}>
-            <h3>{spot.name}</h3>
+            {spot.typeHe && <span className="spot-type">{spot.typeHe}</span>}
+            <h3 dir="auto">{spot.name}</h3>
             <EnName en={spot.titleEn} />
           </button>
           <button
@@ -56,12 +68,20 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot
         </div>
         <span className="spot-meta">{formatDrive(drive)} נסיעה {from} · כ-{spot.hours >= 1 ? `${spot.hours} שע׳` : `${Math.round(spot.hours * 60)} דק׳`} במקום{spot.indoor ? " · מקורה" : ""}</span>
         <p className="spot-why">{spot.why}</p>
+        {(spot.addr || spot.hoursRaw || spot.hoursNote) && (
+          <dl className="spot-facts">
+            {spot.addr && <div><dt aria-label="כתובת"><Icon name="pin" /></dt><dd dir="ltr">{spot.addr}</dd></div>}
+            {(spot.hoursRaw || spot.hoursNote) && <div><dt>שעות</dt><dd>{shortHours(spot.hoursRaw) ?? spot.hoursNote}</dd></div>}
+          </dl>
+        )}
+        {spot.tip && /כשרות|כשרים/.test(spot.tip) && <p className="spot-warn">{spot.tip}</p>}
         {reasons && reasons.length > 0 && (
           <div className="reasons">{reasons.filter((r) => !r.startsWith("נסיעה")).slice(0, 3).map((r) => <span key={r} className="reason">{r}</span>)}</div>
         )}
         <div className="act-actions">
-          <button type="button" className="chip-btn chip-btn--dark" onClick={() => onOpen(spot)}>שעות, מחיר ופרטים</button>
+          <button type="button" className="chip-btn chip-btn--dark" onClick={() => onOpen(spot)}>כל הפרטים</button>
           {w && <a className="chip-btn chip-btn--waze" href={w} target="_blank" rel="noopener noreferrer"><Icon name="waze" />Waze</a>}
+          <button type="button" className="chip-btn" onClick={() => onOpen(spot, true)} aria-label={`הוספה למסלול: ${spot.name}`}><Icon name="plus" />למסלול</button>
         </div>
       </div>
     </article>
@@ -177,7 +197,7 @@ export default function DiscoverView() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sheet, setSheet] = useState<SheetPlace | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const openSpot = (sp: Spot) => setSheet({ name: sp.name, enName: sp.titleEn, lat: sp.lat, lng: sp.lng, spot: sp, label: CATS.find((c) => c.id === sp.cat)?.label });
+  const openSpot = (sp: Spot, plan?: boolean) => setSheet({ name: sp.name, enName: sp.titleEn, lat: sp.lat, lng: sp.lng, spot: sp, label: sp.typeHe ?? CATS.find((c) => c.id === sp.cat)?.label, address: sp.addr, plan });
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
   useEffect(() => { setPrefs(prefsOf(tripDoc)); }, [tripDoc.prefs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -196,7 +216,7 @@ export default function DiscoverView() {
 
   // סינון לפי סוג / מתאים לבנות / מקורה
   const filtered = places.filter((p) =>
-    (kind === "all" || kind === "saved" || p.kinds.includes(kind)) &&
+    (kind === "all" || kind === "saved" ? !p.quiet : p.kinds.includes(kind)) &&
     (!kidsOnly || p.kids.length > 0) &&
     (!indoorOnly || p.indoor));
 

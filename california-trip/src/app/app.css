@@ -688,3 +688,13 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .chip-btn--on:hover, .chip-btn[aria-pressed="true"]:hover, .chip-btn[aria-selected="true"].chip-btn--on:hover { background: var(--h-ink); color: var(--on-ink); }
 .region-bar .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .region-bar .seg-btn { padding: 8px 4px; font-size: 13px; }
+
+/* ---------- מקומות יומיומיים: סוג, כתובת, שעות ואזהרת כשרות ---------- */
+.spot-type { display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--chip-soft); color: var(--h-soft); margin-bottom: 4px; }
+.spot-title { display: flex; flex-direction: column; align-items: flex-start; }
+.spot-facts { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-body); }
+.spot-facts > div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.spot-facts dt { flex: none; font-weight: 700; color: var(--h-soft); display: inline-flex; }
+.spot-facts dt .icon { width: 15px; height: 15px; transform: translateY(2px); }
+.spot-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.spot-warn { margin: 0; font-size: 13px; line-height: 1.45; padding: 7px 12px; border-radius: 12px; background: rgba(247, 201, 72, 0.18); color: var(--h-ink); }
