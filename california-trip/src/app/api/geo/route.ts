@@ -158,7 +158,7 @@ async function nearby(lat: number, lng: number, radiusKm: number, mode?: KosherM
   let lastErr: unknown;
   for (const url of OVERPASS) {
     try {
-      const res = await withTimeout(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA } }, 22000);
+      const res = await withTimeout(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA } }, mode ? 9000 : 22000);
       if (!res.ok) throw new Error(`overpass ${res.status}`);
       const d = (await res.json()) as { elements: Parameters<typeof parseNearby>[0] };
       const v = parseNearby(d.elements);

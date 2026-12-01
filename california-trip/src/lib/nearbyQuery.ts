@@ -63,11 +63,11 @@ export type KosherMode = "food" | "chabad";
 export function kosherQuery(lat: number, lng: number, radiusM: number, mode: KosherMode): string {
   const A = `(around:${radiusM},${lat.toFixed(5)},${lng.toFixed(5)})`;
   return mode === "food"
-    ? `[out:json][timeout:25];(
+    ? `[out:json][timeout:10];(
 nwr${A}["diet:kosher"~"^(yes|only)$"]["name"];
 nwr${A}["cuisine"~"kosher"]["name"];
 );out center tags 150;`
-    : `[out:json][timeout:25];(
+    : `[out:json][timeout:10];(
 nwr${A}["name"~"chabad|lubavitch",i];
 nwr${A}["amenity"="place_of_worship"]["religion"="jewish"]["denomination"~"chabad|lubavitch|hasidic",i];
 );out center tags 100;`;

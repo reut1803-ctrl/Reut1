@@ -723,3 +723,5 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .sheet-tip--season { background: rgba(166, 227, 185, 0.28); }
 .spot-fit { display: flex; flex-wrap: wrap; gap: 6px; }
 .spot-fit span { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--chip-soft); color: var(--h-soft); }
+.drawer-live { margin: -4px 0 0; font-size: 13px; color: var(--h-soft); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.drawer-live .text-btn { font-size: 13px; padding: 0; }

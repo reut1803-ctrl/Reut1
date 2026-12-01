@@ -165,3 +165,25 @@ export const OUTINGS: Spot[] = [
 
 const OUTING_TYPE: Record<string, string> = { farm: "חווה וחיות משק", horses: "רכיבה על סוסים", boats: "סירות ושייט" };
 SPOTS.push(...OUTINGS.map((o) => ({ ...o, typeHe: o.typeHe ?? OUTING_TYPE[o.kindsHint?.[0] ?? ""] })));
+
+// ---------- כשר: מסעדות מוכרות (בנוסף ל-Izzy's) ----------
+// הנקודות במפה משוערות — הניווט ב-Waze הוא לפי הכתובת המדויקת.
+const KOSHER_FOOD: Spot[] = [
+  { id: "holy-sushi", name: "הולי סושי — פאלו אלטו", titleEn: "Holy Sushi", en: "Holy Sushi Palo Alto", addr: "3441 Alma St, Suite 100, Palo Alto, CA", navByAddr: true, lat: 37.4199, lng: -122.13, cat: "city", interests: ["food"], kids: ["calm"], indoor: true, best: "any", hours: 1, why: "מסעדת סושי כשרה.", tip: "לוודא תעודת כשרות עדכנית ושעות פתיחה לפני שמגיעים.", entryNote: "תשלום לפי הזמנה.", hoursNote: "לבדוק שעות באתר / בטלפון (סגור בשבת).", typeHe: "סושי כשר", kindsHint: ["kosher"] },
+  { id: "ofjcc-kosher", name: "אוכל כשר ב-JCC — פאלו אלטו", titleEn: "Oshman Family JCC (kosher food)", en: "Oshman Family JCC Palo Alto", addr: "3921 Fabian Way, Palo Alto, CA", navByAddr: true, lat: 37.4206, lng: -122.1033, cat: "city", interests: ["food"], kids: ["calm", "play"], indoor: true, best: "any", hours: 1, why: "מרכז קהילתי יהודי עם דוכני אוכל כשרים.", tip: "לוודא תעודת כשרות עדכנית ושעות פתיחה לפני שמגיעים.", entryNote: "תשלום לפי הזמנה.", hoursNote: "לבדוק שעות באתר ה-JCC (סגור בשבת).", typeHe: "אוכל כשר", kindsHint: ["kosher"] },
+  { id: "sabra-grill", name: "סברה גריל — סן פרנסיסקו", titleEn: "Sabra Grill", en: "Sabra Grill San Francisco", addr: "5549 Geary Blvd, San Francisco, CA", navByAddr: true, lat: 37.7807, lng: -122.4815, cat: "city", interests: ["food"], kids: ["calm"], indoor: true, best: "any", hours: 1, why: "מסעדה כשרה (גלאט) ותיקה בסן פרנסיסקו.", tip: "לוודא שהמסעדה עדיין פתוחה ותעודת הכשרות בתוקף — להתקשר לפני.", entryNote: "תשלום לפי הזמנה.", hoursNote: "לבדוק שעות לפני (סגור בשבת).", typeHe: "מסעדה כשרה", kindsHint: ["kosher"] },
+];
+SPOTS.push(...KOSHER_FOOD);
+
+// ---------- בתי חב״ד (לא חלק מהמלצות הבילוי — רק לרשימת "בית חב״ד באזור") ----------
+const CHABAD_BASE = { cat: "city" as const, interests: [] as Interest[], kids: [] as KidsMood[], indoor: true, best: "any" as const, hours: 0.5, typeHe: "בית חב״ד", navByAddr: true, entry: "free" as const };
+export const CHABAD: Spot[] = [
+  { ...CHABAD_BASE, id: "chabad-palo-alto", name: "בית חב״ד פאלו אלטו", titleEn: "Chabad of Palo Alto", en: "Chabad of Palo Alto", addr: "3070 Louis Rd, Palo Alto, CA", lat: 37.4288, lng: -122.117, why: "בית חב״ד הוותיק של פאלו אלטו — מניין, שיעורים וקהילה.", tip: "טלפון: 650-424-9800", hoursNote: "להתקשר לפני לגבי זמני תפילות ושבת." },
+  { ...CHABAD_BASE, id: "chabad-stanford", name: "בית חב״ד סטנפורד", titleEn: "Rohr Chabad House at Stanford", en: "Rohr Chabad House at Stanford", addr: "1289 College Ave, Palo Alto, CA", lat: 37.4235, lng: -122.1455, why: "בית חב״ד של אוניברסיטת סטנפורד.", hoursNote: "להתקשר לפני לגבי זמני תפילות ושבת." },
+  { ...CHABAD_BASE, id: "chabad-midpen", name: "חב״ד מיד-פנינסולה — רדווד סיטי", titleEn: "Chabad of Mid Peninsula", en: "Chabad of Mid Peninsula Redwood City", addr: "Chabad of Mid Peninsula, Redwood City, CA", lat: 37.4852, lng: -122.2364, why: "בית חב״ד לאזור רדווד סיטי והסביבה.", tip: "טלפון: 650-232-0995 — הכתובת לא מפורסמת ברשת, כדאי להתקשר.", hoursNote: "להתקשר לפני." },
+  { ...CHABAD_BASE, id: "chabad-north-pen", name: "חב״ד צפון הפנינסולה — סן מטאו", titleEn: "Chabad of the North Peninsula", en: "Chabad of the North Peninsula San Mateo", addr: "Chabad of the North Peninsula, San Mateo, CA", lat: 37.563, lng: -122.3255, why: "בית חב״ד (מרכז לנט) שמשרת את סן מטאו, פוסטר סיטי, בלמונט וסן קרלוס.", tip: "כתובות שונות מופיעות ברשת — לבדוק באתר chabadnp.com לפני.", hoursNote: "להתקשר לפני." },
+  { ...CHABAD_BASE, id: "chabad-sf", name: "בית חב״ד סן פרנסיסקו", titleEn: "Chabad of San Francisco", en: "Chabad of San Francisco", addr: "496 Natoma St, San Francisco, CA", lat: 37.7795, lng: -122.407, why: "בית חב״ד המרכזי של סן פרנסיסקו.", tip: "טלפון: 415-668-6178", hoursNote: "להתקשר לפני." },
+  { ...CHABAD_BASE, id: "chabad-richmond-sf", name: "חב״ד ריצ׳מונד — סן פרנסיסקו", titleEn: "Richmond Torah Center of Chabad", en: "Richmond Torah Center of Chabad", addr: "423 10th Ave, San Francisco, CA", lat: 37.779, lng: -122.4683, why: "בית חב״ד בשכונת ריצ׳מונד, קרוב לפארק גולדן גייט.", tip: "טלפון: 415-386-8123", hoursNote: "להתקשר לפני." },
+  { ...CHABAD_BASE, id: "chabad-cole-valley", name: "חב״ד קול ואלי — סן פרנסיסקו", titleEn: "Chabad of Cole Valley", en: "Chabad of Cole Valley", addr: "1300 Shrader St, San Francisco, CA", lat: 37.7615, lng: -122.4518, why: "בית חב״ד בשכונת קול ואלי.", tip: "טלפון: 415-786-5642", hoursNote: "להתקשר לפני." },
+  { ...CHABAD_BASE, id: "chabad-noe-valley", name: "חב״ד נואי ואלי — סן פרנסיסקו", titleEn: "Chabad of Noe Valley", en: "Chabad of Noe Valley", addr: "3781 Cesar Chavez St, San Francisco, CA", lat: 37.748, lng: -122.429, why: "בית חב״ד בשכונת נואי ואלי.", tip: "טלפון: 415-648-8000", hoursNote: "להתקשר לפני." },
+];

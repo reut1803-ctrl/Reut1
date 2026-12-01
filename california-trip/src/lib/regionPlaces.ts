@@ -4,7 +4,7 @@
 // כך החיפוש לא "נתקע" על סן פרנסיסקו — פאלו אלטו, סן חוזה, סנטה קרוז או כל כתובת אחרת.
 
 import { useEffect, useState } from "react";
-import { SPOTS, type Interest, type KidsMood, type Spot } from "@/content/sfGuide";
+import { CHABAD, SPOTS, type Interest, type KidsMood, type Spot } from "@/content/sfGuide";
 import { driveHours, type Origin } from "./context";
 import { viaServer } from "./places";
 import { KOSHER_FRIENDLY_BRANDS, kosherQuery, nearbyQuery, parseNearby, type KosherMode, type NearbyRaw } from "./nearbyQuery";
@@ -264,7 +264,7 @@ export function snapshotOf(s: Spot): SpotSnap {
 
 /** מקום שמור: מהמדריך לפי מזהה, ואם לא — מה"צילום" שנשמר איתו */
 export function savedSpot(id: string, snap?: SpotSnap | null): Spot | null {
-  const g = SPOTS.find((s) => s.id === id);
+  const g = SPOTS.find((s) => s.id === id) ?? CHABAD.find((s) => s.id === id);
   if (g) return g;
   if (!snap || typeof snap.lat !== "number") return null;
   return { id, ...snap, interests: snap.interests ?? [], kids: snap.kids ?? [] };
@@ -274,27 +274,47 @@ export function savedSpot(id: string, snap?: SpotSnap | null): Spot | null {
 
 export type { KosherMode };
 
+/** הרשימה הקבועה שלנו (מיידית, בלי רשת), ממוינת לפי קרבה */
+export function kosherCurated(lat: number, lng: number, mode: KosherMode): RegionPlace[] {
+  const base = mode === "food" ? SPOTS.filter((g) => g.kindsHint?.includes("kosher")) : CHABAD;
+  return sortNear(base.map((g) => ({ ...g, kinds: ["kosher" as Kind], source: "guide" as const, quality: 8 })), lat, lng);
+}
+
+function sortNear<T extends { lat: number; lng: number }>(list: T[], lat: number, lng: number): T[] {
+  const d2 = (p: { lat: number; lng: number }) => (p.lat - lat) ** 2 + ((p.lng - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
+  return [...list].sort((a, b) => d2(a) - d2(b));
+}
+
+/** מקומות נוספים מהמפה החיה (בלי הרשימה הקבועה) */
 export async function fetchKosher(lat: number, lng: number, mode: KosherMode): Promise<RegionPlace[]> {
-  const key = `ks1:${mode}:${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const key = `ks2:${mode}:${lat.toFixed(2)},${lng.toFixed(2)}`;
   let raw: Raw[] | null = null;
   try { const c = sessionStorage.getItem(key); if (c) raw = JSON.parse(c); } catch { /* */ }
   if (!raw) {
     try { raw = await viaServer<Raw[]>({ action: "kosher", lat, lng, mode }); } catch { raw = null; }
     if (!raw) {
-      const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(kosherQuery(lat, lng, 60000, mode)), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-      if (!res.ok) throw new Error("overpass");
-      const d = (await res.json()) as { elements: Parameters<typeof parseNearby>[0] };
-      raw = parseNearby(d.elements);
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 15000);
+      try {
+        const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", signal: ac.signal, body: "data=" + encodeURIComponent(kosherQuery(lat, lng, 60000, mode)), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        if (!res.ok) throw new Error("overpass");
+        const d = (await res.json()) as { elements: Parameters<typeof parseNearby>[0] };
+        raw = parseNearby(d.elements);
+      } finally { clearTimeout(t); }
     }
     try { sessionStorage.setItem(key, JSON.stringify(raw)); } catch { /* */ }
   }
-  const osm = raw.map(toPlace).filter((p): p is RegionPlace => !!p && p.kinds.includes("kosher"))
+  return raw.map(toPlace).filter((p): p is RegionPlace => !!p && p.kinds.includes("kosher"))
     .filter((p) => (mode === "chabad" ? p.typeHe === "בית חב״ד" : !p.quiet));
-  // מהמדריך: מקומות כשרים מוכרים (למשל Izzy's) — תמיד בפנים
-  const guide = mode === "food"
-    ? SPOTS.filter((g) => g.kindsHint?.includes("kosher")).map((g) => ({ ...g, kinds: ["kosher" as Kind], source: "guide" as const, quality: 8 }))
-    : [];
-  const out = [...guide, ...osm.filter((p) => !guide.some((g) => Math.abs(g.lat - p.lat) < 0.002 && Math.abs(g.lng - p.lng) < 0.002))];
-  const d2 = (p: { lat: number; lng: number }) => (p.lat - lat) ** 2 + ((p.lng - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
-  return out.sort((a, b) => d2(a) - d2(b));
+}
+
+/** מאחד: הרשימה הקבועה + המפה החיה, בלי כפילויות, לפי קרבה */
+export function mergeKosher(curated: RegionPlace[], live: RegionPlace[], lat: number, lng: number): RegionPlace[] {
+  const words = (x: string) => new Set(x.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && w !== "chabad" && w !== "kosher"));
+  const dup = (g: RegionPlace, p: RegionPlace) => {
+    if (Math.abs(g.lat - p.lat) < 0.002 && Math.abs(g.lng - p.lng) < 0.002) return true;
+    const gw = words(`${g.en} ${g.titleEn ?? ""}`);
+    return Math.abs(g.lat - p.lat) < 0.05 && Math.abs(g.lng - p.lng) < 0.05 && [...words(`${p.name} ${p.en}`)].some((w) => gw.has(w));
+  };
+  return sortNear([...curated, ...live.filter((p) => !curated.some((g) => dup(g, p)))], lat, lng);
 }

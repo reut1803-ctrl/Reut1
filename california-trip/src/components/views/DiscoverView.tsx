@@ -10,7 +10,7 @@ import { hoursLines } from "@/lib/details";
 import type { Place } from "@/lib/places";
 import { rank, freeHours, isShabbatNow, type Prefs, type Rec } from "@/lib/recommend";
 import { CATS, INTERESTS, KIDS, type Spot } from "@/content/sfGuide";
-import { DEFAULT_RADIUS, KINDS, QUICK_REGIONS, RADII, fetchKosher, savedSpot, snapshotOf, useRegionPlaces, type Kind, type KosherMode, type RegionPlace } from "@/lib/regionPlaces";
+import { DEFAULT_RADIUS, KINDS, QUICK_REGIONS, RADII, fetchKosher, kosherCurated, mergeKosher, savedSpot, snapshotOf, useRegionPlaces, type Kind, type KosherMode, type RegionPlace } from "@/lib/regionPlaces";
 import type { SavedRow } from "./SavedPlaces";
 import { mapsSearchUrl, spotWaze } from "@/lib/places";
 import { addDays, heDate, caNow } from "@/lib/time";
@@ -29,6 +29,14 @@ const PACES: { id: Prefs["pace"]; label: string }[] = [
   { id: "balanced", label: "מאוזן" },
   { id: "active", label: "הרבה חוויות" },
 ];
+
+/** טיפ, עם מספר טלפון לחיץ */
+function TipText({ text }: { text: string }) {
+  const m = text.match(/(\d{3}-\d{3}-\d{4})/);
+  if (!m) return <>{text}</>;
+  const [before, after] = [text.slice(0, m.index), text.slice((m.index ?? 0) + m[1].length)];
+  return <>{before}<a href={`tel:+1${m[1].replace(/-/g, "")}`} dir="ltr">{m[1]}</a>{after}</>;
+}
 
 /** שעות קצרות לכרטיס: היום הנוכחי אם אפשר, אחרת השורה הראשונה */
 function shortHours(raw?: string) {
@@ -75,11 +83,13 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from, km }: { 
             {(spot.hoursRaw || spot.hoursNote) && <div><dt>שעות</dt><dd>{shortHours(spot.hoursRaw) ?? spot.hoursNote}</dd></div>}
           </dl>
         )}
-        {spot.tip && /כשרות|כשרים/.test(spot.tip) && <p className="spot-warn">{spot.tip}</p>}
-        <div className="spot-fit">
-          {spot.kids.length > 0 && <span>מתאים לבנות</span>}
-          <span>{spot.indoor ? "מקורה — טוב גם בגשם" : "בחוץ — ליום יבש"}</span>
-        </div>
+        {spot.tip && /כשרות|כשרים|טלפון|chabadnp/.test(spot.tip) && <p className="spot-warn"><TipText text={spot.tip} /></p>}
+        {spot.typeHe !== "בית חב״ד" && (
+          <div className="spot-fit">
+            {spot.kids.length > 0 && <span>מתאים לבנות</span>}
+            <span>{spot.indoor ? "מקורה — טוב גם בגשם" : "בחוץ — ליום יבש"}</span>
+          </div>
+        )}
         {spot.season && <p className="spot-season">{spot.season}</p>}
         {reasons && reasons.length > 0 && (
           <div className="reasons">{reasons.filter((r) => !r.startsWith("נסיעה")).slice(0, 3).map((r) => <span key={r} className="reason">{r}</span>)}</div>
@@ -109,8 +119,9 @@ const DRAWER_TEXT: Record<KosherMode, { title: string; sub: string; empty: strin
 
 /** מסך פנימי (בתוך האתר) — רשימת מקומות כשרים או בתי חב״ד, ממוינת לפי קרבה */
 function KosherDrawer({ mode, origin, from, saved, onOpen, onClose }: { mode: KosherMode | null; origin: Origin; from: string; saved: Set<string>; onOpen: (s: Spot, plan?: boolean) => void; onClose: () => void }) {
-  const [list, setList] = useState<RegionPlace[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [list, setList] = useState<RegionPlace[]>([]);
+  // מצב המפה החיה: טוען / הסתיים / איטי (עבר זמן קצוב) / נכשל
+  const [live, setLive] = useState<"loading" | "done" | "slow" | "failed">("loading");
   const [tries, setTries] = useState(0);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -120,12 +131,18 @@ function KosherDrawer({ mode, origin, from, saved, onOpen, onClose }: { mode: Ko
   useEffect(() => {
     if (!mode) return;
     let off = false;
-    setList(null);
-    setFailed(false);
+    // 1) מיד: הרשימה הקבועה שלנו, ממוינת לפי קרבה
+    const curated = kosherCurated(origin.lat, origin.lng, mode);
+    setList(curated);
+    setLive("loading");
+    // 2) אחרי 2.5 שניות בלי תשובה — מפסיקים להציג "מחפשים" (התוצאות יתווספו אם יגיעו)
+    const slow = setTimeout(() => { if (!off) setLive((v) => (v === "loading" ? "slow" : v)); }, 2500);
+    // 3) ברקע: מקומות נוספים מהמפה החיה
     fetchKosher(origin.lat, origin.lng, mode)
-      .then((v) => { if (!off) setList(v); })
-      .catch(() => { if (!off) { setFailed(true); setList([]); } });
-    return () => { off = true; };
+      .then((v) => { if (!off) { setList(mergeKosher(curated, v, origin.lat, origin.lng)); setLive("done"); } })
+      .catch(() => { if (!off) setLive("failed"); })
+      .finally(() => clearTimeout(slow));
+    return () => { off = true; clearTimeout(slow); };
   }, [mode, origin.lat, origin.lng, tries]);
 
   // פתיחה: נעילת גלילת הדף, כפתור "חזרה" של הטלפון סוגר, ושמירה על נקודת הגלילה
@@ -168,22 +185,27 @@ function KosherDrawer({ mode, origin, from, saved, onOpen, onClose }: { mode: Ko
           <button ref={closeBtn} type="button" className="drawer-x" onClick={close} aria-label="סגירה">×</button>
         </header>
         <div className="sheet-body drawer-body">
-          {list === null ? (
-            <>
-              <p className="hint center" role="status"><span className="spinner" aria-hidden="true" /> מחפשים באזור…</p>
-              <div className="skeletons" aria-hidden="true"><div className="skel" /><div className="skel" /></div>
-            </>
+          {list.length === 0 && live === "loading" ? (
+            <p className="hint center" role="status"><span className="spinner" aria-hidden="true" /> מחפשים באזור…</p>
           ) : list.length === 0 ? (
             <div className="empty glass region-empty">
-              <p><strong>{failed ? "לא הצלחנו לטעון את הרשימה עכשיו (בדקו את החיבור לאינטרנט)." : t.empty}</strong></p>
+              <p><strong>{live === "done" ? t.empty : "הרשת איטית כרגע ולא הצלחנו להביא תוצאות."}</strong></p>
               <div className="act-actions">
-                {failed && <button type="button" className="chip-btn chip-btn--dark" onClick={() => setTries((n) => n + 1)}>לנסות שוב</button>}
+                {live !== "done" && <button type="button" className="chip-btn chip-btn--dark" onClick={() => setTries((n) => n + 1)}>לנסות שוב</button>}
                 <a className="chip-btn" href={mapsSearchUrl(t.ext, origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">חיפוש נוסף בגוגל מפות ↗</a>
               </div>
             </div>
           ) : (
             <>
-              <p className="hint" role="status">{list.length === 1 ? "נמצא מקום אחד" : `נמצאו ${list.length} מקומות`}{mode === "food" ? " · לוודא תעודת כשרות עדכנית בכל מקום" : ""}</p>
+              <p className="hint" role="status">
+                {list.length === 1 ? "מקום אחד" : `${list.length} מקומות`}{mode === "food" ? " · לוודא תעודת כשרות עדכנית בכל מקום" : " · כדאי להתקשר לפני שמגיעים"}
+              </p>
+              {live === "loading" && <p className="drawer-live"><span className="spinner" aria-hidden="true" /> בודקים במפה אם יש עוד מקומות…</p>}
+              {(live === "slow" || live === "failed") && (
+                <p className="drawer-live">המפה החיה לא עונה כרגע — מוצגת הרשימה שלנו.{" "}
+                  <button type="button" className="text-btn" onClick={() => setTries((n) => n + 1)}>לנסות שוב</button>
+                </p>
+              )}
               {list.map((p) => <SpotCard key={p.id} spot={p} drive={driveHours(origin, p)} km={kmBetween(origin, p)} saved={saved.has(p.id)} onOpen={onOpen} from={from} />)}
             </>
           )}
