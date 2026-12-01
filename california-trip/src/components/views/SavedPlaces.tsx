@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRows, useTripCtx } from "@/lib/tripContext";
 import { useOrigin, formatDrive, driveHours } from "@/lib/context";
-import { wazeUrl } from "@/lib/places";
+import { spotWaze } from "@/lib/places";
 import { heDate } from "@/lib/time";
 import { CATS, type Spot } from "@/content/sfGuide";
 import { savedSpot, type SpotSnap } from "@/lib/regionPlaces";
@@ -37,7 +37,7 @@ function SavedCard({ row, spot, day, onOpen }: { row: SavedRow; spot: Spot; day:
     }, 700);
   }
 
-  const w = wazeUrl({ lat: spot.lat, lng: spot.lng });
+  const w = spotWaze(spot);
   return (
     <article className={`saved-card ${row.visited ? "saved-card--visited" : ""}`}>
       <button type="button" className="saved-thumb" onClick={() => onOpen(spot)} aria-label={`פרטים: ${spot.name}`}>

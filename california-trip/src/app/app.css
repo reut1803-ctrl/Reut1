@@ -718,3 +718,8 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .drawer-body .spot-img--none { display: none; }
 .drawer-body .spot-img { max-height: 150px; }
 .drawer-body .spot-open:has(.spot-img--none) .spot-free, .drawer-body .spot-open:has(.spot-img--none) .spot-n { display: none; }
+/* מה פתוח בעונה */
+.spot-season { margin: 0; font-size: 13px; line-height: 1.45; padding: 7px 12px; border-radius: 12px; background: rgba(166, 227, 185, 0.28); color: var(--h-ink); }
+.sheet-tip--season { background: rgba(166, 227, 185, 0.28); }
+.spot-fit { display: flex; flex-wrap: wrap; gap: 6px; }
+.spot-fit span { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--chip-soft); color: var(--h-soft); }

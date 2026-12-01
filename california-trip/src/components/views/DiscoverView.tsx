@@ -12,7 +12,7 @@ import { rank, freeHours, isShabbatNow, type Prefs, type Rec } from "@/lib/recom
 import { CATS, INTERESTS, KIDS, type Spot } from "@/content/sfGuide";
 import { DEFAULT_RADIUS, KINDS, QUICK_REGIONS, RADII, fetchKosher, savedSpot, snapshotOf, useRegionPlaces, type Kind, type KosherMode, type RegionPlace } from "@/lib/regionPlaces";
 import type { SavedRow } from "./SavedPlaces";
-import { mapsSearchUrl, wazeUrl } from "@/lib/places";
+import { mapsSearchUrl, spotWaze } from "@/lib/places";
 import { addDays, heDate, caNow } from "@/lib/time";
 import Icon from "../app/Icon";
 import { useAuth } from "@/lib/auth";
@@ -42,7 +42,7 @@ function shortHours(raw?: string) {
 function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from, km }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot, plan?: boolean) => void; from: string; km?: number }) {
   const { store } = useTripCtx();
   const { user } = useAuth();
-  const w = wazeUrl({ lat: spot.lat, lng: spot.lng });
+  const w = spotWaze(spot);
   return (
     <article className={`spot ${n === 1 ? "spot--top" : ""}`}>
       <button type="button" className="spot-open" onClick={() => onOpen(spot)} aria-label={`פרטים מלאים: ${spot.name}`}>
@@ -76,6 +76,11 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from, km }: { 
           </dl>
         )}
         {spot.tip && /כשרות|כשרים/.test(spot.tip) && <p className="spot-warn">{spot.tip}</p>}
+        <div className="spot-fit">
+          {spot.kids.length > 0 && <span>מתאים לבנות</span>}
+          <span>{spot.indoor ? "מקורה — טוב גם בגשם" : "בחוץ — ליום יבש"}</span>
+        </div>
+        {spot.season && <p className="spot-season">{spot.season}</p>}
         {reasons && reasons.length > 0 && (
           <div className="reasons">{reasons.filter((r) => !r.startsWith("נסיעה")).slice(0, 3).map((r) => <span key={r} className="reason">{r}</span>)}</div>
         )}

@@ -8,6 +8,11 @@ export function wazeUrl(p: { lat?: number | null; lng?: number | null; address?:
   return null;
 }
 
+/** ניווט למקום מהמדריך: לפי כתובת כשהיא המדויקת יותר, אחרת לפי הנקודה במפה */
+export function spotWaze(s: { lat: number; lng: number; addr?: string; navByAddr?: boolean }): string | null {
+  return s.navByAddr && s.addr ? wazeUrl({ address: s.addr }) : wazeUrl({ lat: s.lat, lng: s.lng });
+}
+
 export function mapsSearchUrl(query: string, lat?: number, lng?: number): string {
   const q = lat != null && lng != null ? `${query} near ${lat.toFixed(4)},${lng.toFixed(4)}` : query;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;

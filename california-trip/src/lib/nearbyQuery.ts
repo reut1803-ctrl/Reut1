@@ -24,12 +24,17 @@ nwr${B}["amenity"="library"]["name"];
 nwr${B}["shop"~"^(mall|department_store)$"]["name"];
 nwr${B}["leisure"~"^(indoor_play|trampoline_park)$"]["name"];
 nwr${B}["shop"="supermarket"]["brand"~"^(${brands})$"];
-);out center tags 200;`;
+);out center tags 200;(
+nwr${A}["zoo"="petting_zoo"]["name"];
+nwr${A}["shop"="farm"]["name"];
+nwr${A}["leisure"="horse_riding"]["name"];
+nwr${A}["amenity"="boat_rental"]["name"];
+);out center tags 120;`;
 }
 
 /** התגיות שצריך מכל מקום — כדי שהתשובה תהיה קלה */
 export const NEARBY_KEEP = ["tourism", "leisure", "natural", "man_made", "historic", "wikipedia", "wikidata", "website", "fee", "opening_hours", "indoor", "building", "access", "name:he", "name:en",
-  "shop", "amenity", "office", "diet:kosher", "cuisine", "brand", "religion", "denomination", "addr:housenumber", "addr:street", "addr:city"];
+  "shop", "amenity", "office", "zoo", "produce", "diet:kosher", "cuisine", "brand", "religion", "denomination", "addr:housenumber", "addr:street", "addr:city"];
 
 type El = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 export type NearbyRaw = { id: string; name: string; nameEn: string | null; lat: number; lng: number; tags: Record<string, string> };

@@ -202,7 +202,7 @@ export default function MapView() {
     if (L_.must) {
       for (const sp of SPOTS) {
         L.marker([sp.lat, sp.lng], { icon: icon("pin--must", "★"), title: sp.name })
-          .on("click", () => setSel({ name: sp.name, lat: sp.lat, lng: sp.lng, label: "אסור לפספס", text: sp.why, spotId: sp.id }))
+          .on("click", () => setSel({ name: sp.name, lat: sp.lat, lng: sp.lng, label: sp.mustSee ? "אסור לפספס" : sp.typeHe ?? "מהמדריך שלנו", text: sp.why, spotId: sp.id }))
           .addTo(g);
       }
     }
@@ -268,7 +268,7 @@ export default function MapView() {
 
   // ---- חיפוש: קודם במקומות שלנו, אחר כך בכל הכתובות, עם העדפה לאזור שעל המפה
   const localIndex = useMemo<Hit[]>(() => [
-    ...SPOTS.map((s) => ({ key: `g-${s.id}`, name: s.name, nameEn: s.titleEn, sub: "אסור לפספס", lat: s.lat, lng: s.lng, local: true, search: `${s.name} ${s.en}` })),
+    ...SPOTS.map((s) => ({ key: `g-${s.id}`, name: s.name, nameEn: s.titleEn, sub: s.mustSee ? "אסור לפספס" : s.typeHe ?? "מהמדריך שלנו", lat: s.lat, lng: s.lng, local: true, search: `${s.name} ${s.en}` })),
     ...(places ?? []).map((p) => ({ key: `p-${p.id}`, name: p.name, nameEn: p.nameEn, sub: CATS[p.category]?.label ?? "", lat: p.lat, lng: p.lng, address: p.address, local: true, search: `${p.name} ${p.address ?? ""}` })),
     ...(acts ?? []).filter((a) => typeof a.lat === "number").map((a) => ({ key: `a-${a.id}`, name: a.title, sub: `מהמסלול · ${a.time}`, lat: a.lat!, lng: a.lng!, address: a.address, local: true, search: `${a.title} ${a.address ?? ""}` })),
   ] as (Hit & { search: string })[], [places, acts]);

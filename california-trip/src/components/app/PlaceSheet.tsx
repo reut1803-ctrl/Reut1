@@ -5,7 +5,7 @@ import { gsap } from "@/lib/gsap";
 import { useRows, useTripCtx, useTripToday } from "@/lib/tripContext";
 import { hoursLines, placeDetails, type PlaceDetails } from "@/lib/details";
 import { driveHours, formatDrive, fromText, type Origin } from "@/lib/context";
-import { wazeUrl } from "@/lib/places";
+import { spotWaze, wazeUrl } from "@/lib/places";
 import type { Spot } from "@/content/sfGuide";
 import Icon from "./Icon";
 import HoursText from "./HoursText";
@@ -142,7 +142,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
   const enName = shown.enName ?? s?.titleEn;
   const drive = driveHours(origin, shown);
   const saved = !!s && (savedRows ?? []).some((r) => r.id === s.id);
-  const w = wazeUrl({ lat: shown.lat, lng: shown.lng });
+  const w = s ? spotWaze(s) : wazeUrl({ lat: shown.lat, lng: shown.lng });
   const rawHours = d?.hours ?? s?.hoursRaw;
   const hours = rawHours ? hoursLines(rawHours) : null;
   const address = shown.address ?? s?.addr;
@@ -195,6 +195,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
             </div>
           </div>
 
+          {s?.season && <p className="sheet-tip sheet-tip--season sheet-anim"><strong>עונה:</strong> {s.season}</p>}
           {s?.tip && <p className="sheet-tip sheet-anim"><strong>טיפ:</strong> {s.tip}</p>}
           {(d?.phone || address) && (
             <div className="sheet-contact sheet-anim">

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRows, useTripCtx, useTripToday } from "@/lib/tripContext";
 import { caToDate, heDate } from "@/lib/time";
-import { wazeUrl } from "@/lib/places";
+import { spotWaze, wazeUrl } from "@/lib/places";
 import Icon from "../app/Icon";
 import EnName from "../app/EnName";
 import type { Activity } from "../views/PlanView";
@@ -35,7 +35,7 @@ export default function TodayGlance() {
   const situation = { now, origin, weather, shabbat };
   const top = rank(prefsOf(tripDoc), situation)[0];
   const step = nextStep(situation, acts ?? [], top, days?.find((d) => d.id === today)?.lodging);
-  const stepWaze = step.plan ? wazeUrl(step.plan) : step.spot ? wazeUrl({ lat: step.spot.lat, lng: step.spot.lng }) : null;
+  const stepWaze = step.plan ? wazeUrl(step.plan) : step.spot ? spotWaze(step.spot) : null;
   const next = (acts ?? [])
     .filter((a) => a.date === today && a.status !== "done" && a.status !== "paused" && caToDate(a.date, a.time).getTime() > now - 30 * 60000)
     .sort((a, b) => a.time.localeCompare(b.time))[0];

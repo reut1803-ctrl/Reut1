@@ -10,7 +10,7 @@ import { viaServer } from "./places";
 import { KOSHER_FRIENDLY_BRANDS, kosherQuery, nearbyQuery, parseNearby, type KosherMode, type NearbyRaw } from "./nearbyQuery";
 
 /** סוג מקום — לסינון */
-export type Kind = "nature" | "beach" | "kids" | "museum" | "views" | "attraction" | "playground" | "kosher" | "shopping" | "library" | "indoorplay";
+export type Kind = "nature" | "beach" | "kids" | "museum" | "views" | "attraction" | "playground" | "kosher" | "shopping" | "library" | "indoorplay" | "farm" | "horses" | "boats";
 
 export const KINDS: { id: Kind | "all"; label: string }[] = [
   { id: "all", label: "הכל" },
@@ -19,6 +19,9 @@ export const KINDS: { id: Kind | "all"; label: string }[] = [
   { id: "shopping", label: "קניות ורחובות" },
   { id: "library", label: "ספריות" },
   { id: "indoorplay", label: "משחקיות מקורות" },
+  { id: "farm", label: "חוות וחיות משק" },
+  { id: "horses", label: "רכיבה על סוסים" },
+  { id: "boats", label: "סירות ושייט" },
   { id: "nature", label: "טבע ופארקים" },
   { id: "beach", label: "חופים ומים" },
   { id: "kids", label: "משחק ובעלי חיים" },
@@ -92,6 +95,10 @@ function profileOf(t: Record<string, string>, name = ""): Profile | null {
   if (shop === "supermarket" && t.brand && KOSHER_FRIENDLY_BRANDS.includes(t.brand)) {
     return { kinds: ["kosher", "shopping"], interests: ["food"], kids: [], indoor: true, best: "any", hours: 0.5, why: "סופרמרקט גדול עם הרבה מוצרים בהשגחה (סימוני OU, OK, Kof-K ועוד).", base: 3, typeHe: "סופרמרקט — מוצרים כשרים", tip: "לבדוק את סימון הכשרות על כל מוצר — לא כל המוצרים כשרים.", quiet: true };
   }
+  if (t.zoo === "petting_zoo") return { kinds: ["farm", "kids"], interests: ["animals"], kids: ["animals", "play"], indoor: false, best: "morning", hours: 1.5, why: "פינת ליטוף — חיות משק מקרוב.", base: 6, typeHe: "פינת ליטוף" };
+  if (shop === "farm") return { kinds: ["farm"], interests: ["food", "nature"], kids: ["calm"], indoor: false, best: "morning", hours: 0.75, why: "חווה עם דוכן תוצרת טרייה" + (t.produce ? ` (${t.produce.replace(/;/g, ", ")})` : "") + ".", base: 4, typeHe: "חווה / דוכן חקלאי", tip: "קטיף עצמי רק בעונה — לבדוק לפני היציאה." };
+  if (lei === "horse_riding") return { kinds: ["horses"], interests: ["animals", "rides"], kids: ["animals"], indoor: false, best: "morning", hours: 1.5, why: "חוות סוסים — לבדוק אם יש רכיבה למבקרים ומאיזה גיל.", base: 3, typeHe: "חוות סוסים", tip: "חלק מהחוות פרטיות או לתלמידים בלבד — להתקשר לפני." };
+  if (am === "boat_rental") return { kinds: ["boats"], interests: ["rides", "beach"], kids: ["water", "play"], indoor: false, best: "afternoon", hours: 1.5, why: "השכרת סירות / קיאקים.", base: 6, typeHe: "השכרת סירות" };
   if (am === "library") return { kinds: ["library", "kids"], interests: [], kids: ["calm"], indoor: true, best: "any", hours: 1, why: "ספרייה ציבורית עם פינת ילדים — מקום שקט וחמים, גם ביום גשום.", base: 5, typeHe: "ספרייה ציבורית", tip: "בהרבה ספריות יש שעת סיפור (Storytime) לילדים — לבדוק בלוח באתר הספרייה." };
   if (lei === "indoor_play" || lei === "trampoline_park") return { kinds: ["indoorplay", "kids"], interests: ["rides"], kids: ["play"], indoor: true, best: "any", hours: 1.5, why: lei === "trampoline_park" ? "פארק טרמפולינות מקורה — לפרוק אנרגיה ביום קר או גשום." : "משחקייה מקורה — מושלמת ליום קר או גשום.", base: 6, typeHe: lei === "trampoline_park" ? "פארק טרמפולינות" : "משחקייה מקורה" };
   if (shop === "mall" || shop === "department_store") return { kinds: ["shopping"], interests: ["city"], kids: ["calm"], indoor: shop === "department_store", best: "any", hours: 1.5, why: shop === "mall" ? "מרכז קניות באזור." : "חנות כלבו גדולה.", base: shop === "mall" ? 5 : 2, typeHe: shop === "mall" ? "מרכז קניות" : "חנות כלבו" };
