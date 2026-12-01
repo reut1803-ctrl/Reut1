@@ -179,7 +179,7 @@ nwr${A}["historic"~"^(lighthouse|fort|monument)$"]["name"];
         if (seen.has(k)) return [];
         seen.add(k);
         // רק התגיות שצריך — כדי שהתשובה תהיה קלה
-        const keep = ["tourism", "leisure", "natural", "man_made", "historic", "wikipedia", "wikidata", "website", "fee", "opening_hours", "indoor", "building", "name:he", "name:en"];
+        const keep = ["tourism", "leisure", "natural", "man_made", "historic", "wikipedia", "wikidata", "website", "fee", "opening_hours", "indoor", "building", "access", "name:he", "name:en"];
         const tags = Object.fromEntries(Object.entries(t).filter(([key]) => keep.includes(key)));
         return [{ id: `${el.type}/${el.id}`, name: t["name:he"] || t.name, nameEn: t["name:en"] || t.name, lat: la, lng: lo, tags }];
       });

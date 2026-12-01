@@ -88,6 +88,8 @@ function profileOf(t: Record<string, string>): Profile | null {
 }
 
 function toPlace(r: Raw): RegionPlace | null {
+  // מקומות פרטיים / סגורים לציבור — לא מציגים (בשני המסלולים: דרך השרת ובגיבוי הישיר)
+  if (r.tags.access === "private" || r.tags.access === "no") return null;
   const p = profileOf(r.tags);
   if (!p) return null;
   const wiki = r.tags.wikipedia?.startsWith("en:") ? r.tags.wikipedia.slice(3) : undefined;
