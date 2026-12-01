@@ -7,7 +7,9 @@ import LocationBar from "../app/LocationBar";
 import { hasHebrew } from "@/lib/names";
 import type { Place } from "@/lib/places";
 import { rank, freeHours, isShabbatNow, type Prefs, type Rec } from "@/lib/recommend";
-import { CATS, INTERESTS, KIDS, SPOTS, type GuideCat, type Spot } from "@/content/sfGuide";
+import { CATS, INTERESTS, KIDS, type Spot } from "@/content/sfGuide";
+import { DEFAULT_RADIUS, KINDS, QUICK_REGIONS, RADII, savedSpot, snapshotOf, useRegionPlaces, type Kind } from "@/lib/regionPlaces";
+import type { SavedRow } from "./SavedPlaces";
 import { mapsSearchUrl, wazeUrl } from "@/lib/places";
 import { addDays, heDate, caNow } from "@/lib/time";
 import Icon from "../app/Icon";
@@ -17,7 +19,6 @@ import PlaceSheet, { SpotImage, type SheetPlace } from "../app/PlaceSheet";
 import EnName from "../app/EnName";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
-type Saved = { id: string };
 const ORIGIN_KEY = "ct-discover-origin";
 
 const PACES: { id: Prefs["pace"]; label: string }[] = [
@@ -48,7 +49,7 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot
             className={`heart ${saved ? "heart--on" : ""}`}
             aria-pressed={saved}
             aria-label={saved ? "הסרה מהשמורים" : "שמירה"}
-            onClick={() => (saved ? store.remove("saved", spot.id) : store.set("saved", spot.id, { savedAt: Date.now(), by: user?.name ?? "" }))}
+            onClick={() => (saved ? store.remove("saved", spot.id) : store.set("saved", spot.id, { savedAt: Date.now(), by: user?.name ?? "", snap: snapshotOf(spot) }))}
           >
             <Icon name="heart" />
           </button>
@@ -94,9 +95,6 @@ function PrefsPanel({ prefs, onChange }: { prefs: Prefs; onChange: (p: Prefs) =>
           ))}
         </div>
       </div>
-      <label className="fld"><span>עד כמה רחוק: {formatDrive(prefs.maxDrive)} נסיעה</span>
-        <input id="pref-drive" className="range" type="range" min={0.5} max={4} step={0.5} value={prefs.maxDrive} onChange={(e) => onChange({ ...prefs, maxDrive: Number(e.target.value) })} />
-      </label>
     </div>
   );
 }
@@ -146,10 +144,10 @@ function Events() {
 
 export default function DiscoverView() {
   const { tripDoc, store } = useTripCtx();
-  const savedRows = useRows<Saved>("saved");
+  const savedRows = useRows<SavedRow>("saved");
   const saved = useMemo(() => new Set((savedRows ?? []).map((r) => r.id)), [savedRows]);
   const { origin: deviceOrigin, locate } = useOrigin();
-  // כתובת שהוקלדה ידנית גוברת על המיקום של הטלפון (נשמרת במכשיר הזה)
+  // כתובת שהוקלדה ידנית / אזור שנבחר גוברים על המיקום של הטלפון (נשמר במכשיר הזה)
   const [custom, setCustom] = useState<Origin | null>(null);
   useEffect(() => {
     try { const raw = localStorage.getItem(ORIGIN_KEY); if (raw) setCustom(JSON.parse(raw)); } catch { /* */ }
@@ -171,7 +169,10 @@ export default function DiscoverView() {
   const shabbat = useShabbat(origin.lat, origin.lng);
   const [prefs, setPrefs] = useState<Prefs>(prefsOf(tripDoc));
   const [showPrefs, setShowPrefs] = useState(!tripDoc.prefs);
-  const [cat, setCat] = useState<GuideCat | "saved">("city");
+  const [kind, setKind] = useState<Kind | "all" | "saved">("all");
+  const [kidsOnly, setKidsOnly] = useState(false);
+  const [indoorOnly, setIndoorOnly] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [now, setNow] = useState(Date.now());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sheet, setSheet] = useState<SheetPlace | null>(null);
@@ -187,6 +188,17 @@ export default function DiscoverView() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => { void store.updateTrip({ prefs: p }); }, 600);
   }
+
+  // טווח הנסיעה מהאזור (ברירת מחדל: עד חצי שעה)
+  const radius = prefs.radius ?? DEFAULT_RADIUS;
+  const { places, state } = useRegionPlaces(origin, radius);
+  useEffect(() => { setShowAll(false); }, [origin.lat, origin.lng, radius, kind]);
+
+  // סינון לפי סוג / מתאים לבנות / מקורה
+  const filtered = places.filter((p) =>
+    (kind === "all" || kind === "saved" || p.kinds.includes(kind)) &&
+    (!kidsOnly || p.kids.length > 0) &&
+    (!indoorOnly || p.indoor));
 
   // כניסה רכה של הכרטיסים בגלילה (GSAP)
   useEffect(() => {
@@ -207,10 +219,19 @@ export default function DiscoverView() {
   });
 
   const situation = { now, origin, weather, shabbat };
-  const recs: Rec[] = rank(prefs, situation, saved);
+  const ranked: Rec[] = rank({ ...prefs, maxDrive: radius }, situation, saved, filtered);
+  const recs = ranked.slice(0, 4);
+  const rest = ranked.slice(4);
   const free = freeHours(situation);
   const shabbatNow = isShabbatNow(situation);
-  const list = cat === "saved" ? SPOTS.filter((s) => saved.has(s.id)) : SPOTS.filter((s) => s.cat === cat);
+  const regionName = origin.source === "custom" && origin.label ? origin.label.split(",")[0] : origin.source === "gps" ? "המיקום שלכם" : "סן פרנסיסקו";
+  const radiusLabel = RADII.find((r) => r.h === radius)?.label ?? `עד ${formatDrive(radius)}`;
+  const nextRadius = RADII.find((r) => r.h > radius);
+  const savedList = (savedRows ?? [])
+    .map((r) => savedSpot(r.id, r.snap))
+    .filter((x): x is Spot => !!x)
+    .map((s) => ({ s, d: driveHours(origin, s) }))
+    .sort((a, b) => a.d - b.d);
 
   return (
     <div className="stack" ref={listRef}>
@@ -224,41 +245,103 @@ export default function DiscoverView() {
         <span className="ctx-item">{weather ? <><strong>{weather.temp}°</strong> {weather.label}{weather.rainSoon && weather.kind !== "rain" ? " · גשם בקרוב" : ""}</> : failed ? "מזג אוויר לא זמין" : "בודקים מזג אוויר…"}</span>
         <span className="ctx-item">{free.limit === "shabbat" ? `עד שבת: ${formatDrive(free.hours)}` : `זמן פנוי היום: ${formatDrive(free.hours)}`}</span>
       </div>
+
+      {/* האזור הפעיל: חיפוש חופשי, אזורים נפוצים וטווח נסיעה */}
       <LocationBar origin={origin} onPick={pickOrigin} onGps={backToGps} />
-
-      <section className="stack-sm" aria-labelledby="now-title">
-        <div className="row-between">
-          <h2 id="now-title" className="panel-title big-title">{shabbatNow ? "שבת שלום" : "בשבילכם, עכשיו"}</h2>
-          <button type="button" className="text-btn" onClick={() => setShowPrefs((v) => !v)}>{showPrefs ? "סגירת ההעדפות" : "כיוון ההמלצות"}</button>
+      <div className="chips-row chips-row--scroll" aria-label="אזורים נפוצים">
+        {QUICK_REGIONS.map((r) => {
+          const on = origin.source === "custom" && origin.label === r.name;
+          return (
+            <button key={r.name} type="button" aria-pressed={on} className={`chip-btn ${on ? "chip-btn--on" : ""}`}
+              onClick={() => pickOrigin({ name: r.name, address: r.name, lat: r.lat, lng: r.lng })}>{r.name}</button>
+          );
+        })}
+      </div>
+      <div className="region-bar">
+        <div className="region-title">
+          <span className="label">האזור הפעיל</span>
+          <strong dir="auto">{regionName}</strong>
+          <span className="region-count" role="status" aria-live="polite">
+            {state === "loading" ? <><span className="spinner" aria-hidden="true" /> מעדכנים את המקומות באזור…</> : `${places.length} מקומות ${radiusLabel.replace("עד", "בטווח")} נסיעה`}
+          </span>
         </div>
-        {showPrefs && <div className="panel glass"><PrefsPanel prefs={prefs} onChange={changePrefs} /></div>}
-        {shabbatNow ? (
-          <div className="empty glass"><p>ההמלצות יחזרו במוצאי שבת. שבת של מנוחה.</p></div>
-        ) : recs.length === 0 ? (
-          <div className="empty glass"><p>אין מקומות בטווח הנסיעה שבחרתם. הגדילו את ״עד כמה רחוק״.</p></div>
-        ) : (
-          recs.slice(0, 4).map((r, i) => <SpotCard key={r.spot.id} spot={r.spot} drive={r.drive} reasons={r.reasons} saved={saved.has(r.spot.id)} rank={i + 1} onOpen={openSpot} from={from} />)
-        )}
-      </section>
-
-      <section className="stack-sm" aria-labelledby="must-title">
-        <h2 id="must-title" className="panel-title big-title">אסור לפספס</h2>
-        <div className="chips-row chips-row--scroll" role="tablist" aria-label="סוג">
-          {CATS.map((c) => (
-            <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} className={`chip-btn ${cat === c.id ? "chip-btn--on" : ""}`} onClick={() => setCat(c.id)}>{c.label}</button>
+        <div className="seg" role="radiogroup" aria-label="טווח נסיעה">
+          {RADII.map((r) => (
+            <button key={r.h} type="button" role="radio" aria-checked={radius === r.h} className={`seg-btn ${radius === r.h ? "seg-btn--on" : ""}`}
+              onClick={() => changePrefs({ ...prefs, radius: r.h })}>{r.label}</button>
           ))}
-          <button type="button" role="tab" aria-selected={cat === "saved"} className={`chip-btn ${cat === "saved" ? "chip-btn--on" : ""}`} onClick={() => setCat("saved")}>♥ שמורים ({saved.size})</button>
         </div>
-        {list.length === 0 && <div className="empty glass"><p>עוד לא שמרתם מקומות. לחצו על הלב בכל מקום שאהבתם.</p></div>}
-        {list
-          .map((s) => ({ s, d: driveHours(origin, s) }))
-          .sort((a, b) => a.d - b.d)
-          .map(({ s, d }) => <SpotCard key={s.id} spot={s} drive={d} saved={saved.has(s.id)} onOpen={openSpot} from={from} />)}
-        <div className="act-actions">
-          <a className="chip-btn" href={mapsSearchUrl("kosher restaurant", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">מסעדות כשרות קרובות</a>
-          <a className="chip-btn" href={mapsSearchUrl("Chabad", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">✡ בית חב״ד קרוב</a>
+      </div>
+
+      {/* סינון */}
+      <div className="filters">
+        <div className="chips-row chips-row--scroll" role="tablist" aria-label="סוג מקום">
+          {KINDS.map((k) => (
+            <button key={k.id} type="button" role="tab" aria-selected={kind === k.id} className={`chip-btn ${kind === k.id ? "chip-btn--on" : ""}`} onClick={() => setKind(k.id)}>{k.label}</button>
+          ))}
+          <button type="button" role="tab" aria-selected={kind === "saved"} className={`chip-btn ${kind === "saved" ? "chip-btn--on" : ""}`} onClick={() => setKind("saved")}>♥ שמורים ({saved.size})</button>
         </div>
-      </section>
+        {kind !== "saved" && (
+          <div className="chips-row">
+            <button type="button" aria-pressed={kidsOnly} className={`chip-btn chip-btn--soft ${kidsOnly ? "chip-btn--on" : ""}`} onClick={() => setKidsOnly((v) => !v)}>מתאים לבנות</button>
+            <button type="button" aria-pressed={indoorOnly} className={`chip-btn chip-btn--soft ${indoorOnly ? "chip-btn--on" : ""}`} onClick={() => setIndoorOnly((v) => !v)}>מקורה</button>
+          </div>
+        )}
+      </div>
+
+      {state === "guide-only" && (
+        <p className="region-note">לא הצלחנו לטעון עכשיו מקומות נוספים לאזור הזה (בדקו את החיבור לאינטרנט). מוצגים בינתיים מקומות מהמדריך שבטווח.</p>
+      )}
+
+      {kind === "saved" ? (
+        <section className="stack-sm" aria-labelledby="saved-list-title">
+          <h2 id="saved-list-title" className="panel-title big-title">המקומות ששמרנו</h2>
+          {savedList.length === 0
+            ? <div className="empty glass"><p>עוד לא שמרתם מקומות. לחצו על הלב בכל מקום שאהבתם — הוא יופיע כאן וביומן.</p></div>
+            : savedList.map(({ s, d }) => <SpotCard key={s.id} spot={s} drive={d} saved onOpen={openSpot} from={from} />)}
+        </section>
+      ) : (
+        <>
+          <section className="stack-sm" aria-labelledby="now-title">
+            <div className="row-between">
+              <h2 id="now-title" className="panel-title big-title">{shabbatNow ? "שבת שלום" : `בשבילכם, ב${regionName === "המיקום שלכם" ? "סביבה" : regionName}`}</h2>
+              <button type="button" className="text-btn" onClick={() => setShowPrefs((v) => !v)}>{showPrefs ? "סגירת ההעדפות" : "כיוון ההמלצות"}</button>
+            </div>
+            {showPrefs && <div className="panel glass"><PrefsPanel prefs={prefs} onChange={changePrefs} /></div>}
+            {shabbatNow ? (
+              <div className="empty glass"><p>ההמלצות יחזרו במוצאי שבת. שבת של מנוחה.</p></div>
+            ) : state === "loading" && recs.length === 0 ? (
+              <div className="skeletons" aria-hidden="true"><div className="skel" /><div className="skel" /></div>
+            ) : recs.length === 0 ? (
+              <div className="empty glass region-empty">
+                <p><strong>לא מצאנו מקומות {kind !== "all" || kidsOnly || indoorOnly ? "שמתאימים לסינון " : ""}ב{regionName} {radiusLabel.replace("עד", "בטווח של עד")} נסיעה.</strong></p>
+                <div className="act-actions">
+                  {nextRadius && <button type="button" className="chip-btn chip-btn--dark" onClick={() => changePrefs({ ...prefs, radius: nextRadius.h })}>להרחיב ל{nextRadius.label.replace("עד ", "")}</button>}
+                  {(kind !== "all" || kidsOnly || indoorOnly) && <button type="button" className="chip-btn" onClick={() => { setKind("all"); setKidsOnly(false); setIndoorOnly(false); }}>לנקות את הסינון</button>}
+                </div>
+              </div>
+            ) : (
+              recs.map((r, i) => <SpotCard key={r.spot.id} spot={r.spot} drive={r.drive} reasons={r.reasons} saved={saved.has(r.spot.id)} rank={i + 1} onOpen={openSpot} from={from} />)
+            )}
+          </section>
+
+          {!shabbatNow && rest.length > 0 && (
+            <section className="stack-sm" aria-labelledby="area-title">
+              <h2 id="area-title" className="panel-title big-title">עוד באזור</h2>
+              {(showAll ? rest : rest.slice(0, 6)).map((r) => <SpotCard key={r.spot.id} spot={r.spot} drive={r.drive} saved={saved.has(r.spot.id)} onOpen={openSpot} from={from} />)}
+              {!showAll && rest.length > 6 && (
+                <button type="button" className="add-btn glass" onClick={() => setShowAll(true)}>להציג עוד {rest.length - 6} מקומות</button>
+              )}
+              {state === "loading" && <p className="hint center"><span className="spinner" aria-hidden="true" /> טוענים עוד מקומות מהאזור…</p>}
+            </section>
+          )}
+        </>
+      )}
+
+      <div className="act-actions">
+        <a className="chip-btn" href={mapsSearchUrl("kosher restaurant", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">מסעדות כשרות באזור</a>
+        <a className="chip-btn" href={mapsSearchUrl("Chabad", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">✡ בית חב״ד באזור</a>
+      </div>
 
       <Events />
     </div>

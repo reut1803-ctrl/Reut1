@@ -8,6 +8,7 @@ import { driveHours, formatDrive, fromText, type Origin } from "@/lib/context";
 import { wazeUrl } from "@/lib/places";
 import type { Spot } from "@/content/sfGuide";
 import Icon from "./Icon";
+import { snapshotOf } from "@/lib/regionPlaces";
 import { useAuth } from "@/lib/auth";
 
 export type SheetPlace = { name: string; enName?: string; lat: number; lng: number; spot?: Spot; label?: string; address?: string };
@@ -204,7 +205,7 @@ export default function PlaceSheet({ place, origin, onClose }: { place: SheetPla
             <button type="button" className="pill-btn" onClick={() => setPlanning((v) => !v)}><Icon name="plus" />{added ? "נוסף למסלול ✓" : "למסלול"}</button>
             {s && (
               <button type="button" className={`pill-btn ${saved ? "pill-btn--saved" : ""}`} aria-pressed={saved}
-                onClick={() => (saved ? store.remove("saved", s.id) : store.set("saved", s.id, { savedAt: Date.now(), by: user?.name ?? "" }))}>
+                onClick={() => (saved ? store.remove("saved", s.id) : store.set("saved", s.id, { savedAt: Date.now(), by: user?.name ?? "", snap: snapshotOf(s) }))}>
                 <Icon name="heart" />{saved ? "שמור" : "שמירה"}
               </button>
             )}

@@ -144,17 +144,66 @@ async function details(b: { name: string; enName?: string; wiki?: string; lat: n
   return v;
 }
 
+// ---------- מקומות בילוי באזור (לכל עיר ושכונה, לא רק סן פרנסיסקו) ----------
+
+type NearbyRaw = { id: string; name: string; nameEn: string | null; lat: number; lng: number; tags: Record<string, string> };
+const nearbyCache = new Map<string, { at: number; v: NearbyRaw[] }>();
+
+async function nearby(lat: number, lng: number, radiusKm: number): Promise<NearbyRaw[]> {
+  const r = Math.round(Math.min(30, Math.max(3, radiusKm)) * 1000);
+  const key = `${lat.toFixed(2)},${lng.toFixed(2)},${r}`;
+  const hit = nearbyCache.get(key);
+  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
+  const A = `(around:${r},${lat.toFixed(5)},${lng.toFixed(5)})`;
+  const query = `[out:json][timeout:25];(
+nwr${A}["tourism"~"^(attraction|museum|zoo|aquarium|viewpoint|theme_park|gallery)$"]["name"];
+nwr${A}["leisure"~"^(park|playground|nature_reserve|garden|water_park|marina)$"]["name"];
+nwr${A}["natural"~"^(beach|peak)$"]["name"];
+nwr${A}["man_made"="lighthouse"]["name"];
+nwr${A}["historic"~"^(lighthouse|fort|monument)$"]["name"];
+);out center tags 250;`;
+  let lastErr: unknown;
+  for (const url of OVERPASS) {
+    try {
+      const res = await withTimeout(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA } }, 20000);
+      if (!res.ok) throw new Error(`overpass ${res.status}`);
+      const d = (await res.json()) as { elements: { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[] };
+      const seen = new Set<string>();
+      const v = d.elements.flatMap((el) => {
+        const la = el.lat ?? el.center?.lat;
+        const lo = el.lon ?? el.center?.lon;
+        const t = el.tags ?? {};
+        if (typeof la !== "number" || typeof lo !== "number" || !t.name) return [];
+        if (t.access === "private" || t.access === "no") return [];
+        const k = t.name.toLowerCase();
+        if (seen.has(k)) return [];
+        seen.add(k);
+        // רק התגיות שצריך — כדי שהתשובה תהיה קלה
+        const keep = ["tourism", "leisure", "natural", "man_made", "historic", "wikipedia", "wikidata", "website", "fee", "opening_hours", "indoor", "building", "name:he", "name:en"];
+        const tags = Object.fromEntries(Object.entries(t).filter(([key]) => keep.includes(key)));
+        return [{ id: `${el.type}/${el.id}`, name: t["name:he"] || t.name, nameEn: t["name:en"] || t.name, lat: la, lng: lo, tags }];
+      });
+      nearbyCache.set(key, { at: Date.now(), v });
+      return v;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
 export async function POST(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token || !(await isMember(token))) return fail(401, "not_member");
 
-  let body: { action?: string; q?: string; bbox?: Bbox; kind?: Poi["kind"]; name?: string; enName?: string; wiki?: string; lat?: number; lng?: number };
+  let body: { action?: string; q?: string; bbox?: Bbox; kind?: Poi["kind"]; name?: string; enName?: string; wiki?: string; lat?: number; lng?: number; radiusKm?: number };
   try { body = await req.json(); } catch { return fail(400, "bad_request"); }
 
   try {
     if (body.action === "details" && body.name && typeof body.lat === "number" && typeof body.lng === "number") {
       return ok({ results: await details({ name: body.name.slice(0, 120), enName: body.enName?.slice(0, 120), wiki: body.wiki?.slice(0, 120), lat: body.lat, lng: body.lng }) });
+    }
+    if (body.action === "nearby" && typeof body.lat === "number" && typeof body.lng === "number") {
+      return ok({ results: await nearby(body.lat, body.lng, Number(body.radiusKm) || 15) });
     }
     if (body.action === "suggest") {
       const q = (body.q ?? "").trim().slice(0, 120);

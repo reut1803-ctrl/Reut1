@@ -7,7 +7,7 @@ import { driveHours, formatDrive, type Origin, type ShabbatClock, type Weather }
 import { caNow } from "./time";
 
 export type Pace = "calm" | "balanced" | "active";
-export type Prefs = { interests: Interest[]; kids: KidsMood[]; pace: Pace; maxDrive: number };
+export type Prefs = { interests: Interest[]; kids: KidsMood[]; pace: Pace; maxDrive: number; /** טווח הנסיעה במסך הגילוי (שעות) */ radius?: number };
 export const DEFAULT_PREFS: Prefs = { interests: ["nature", "views", "animals"], kids: ["play", "animals"], pace: "balanced", maxDrive: 2 };
 
 export type Situation = {
@@ -39,14 +39,14 @@ export function isShabbatNow(s: Situation) {
   return !!(havdalah && s.now < havdalah && (!candles || candles < s.now || candles > havdalah));
 }
 
-export function rank(prefs: Prefs, s: Situation, saved: Set<string> = new Set()): Rec[] {
+export function rank(prefs: Prefs, s: Situation, saved: Set<string> = new Set(), pool: Spot[] = SPOTS): Rec[] {
   const h = hourCA(s.now);
   const free = freeHours(s);
   const wx = s.weather;
   const paceDrive = prefs.pace === "calm" ? 1.6 : prefs.pace === "active" ? 0.6 : 1;
   const out: Rec[] = [];
 
-  for (const spot of SPOTS) {
+  for (const spot of pool) {
     const drive = driveHours(s.origin, spot);
     if (drive > prefs.maxDrive + 0.15) continue;
     const reasons: string[] = [];

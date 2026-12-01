@@ -7,7 +7,7 @@ import { heDate } from "@/lib/time";
 import { AudioClip, PhotoThumb } from "./media";
 import type { Entry, Photo } from "./JournalView";
 import type { SavedRow } from "./SavedPlaces";
-import { SPOTS } from "@/content/sfGuide";
+import { savedSpot } from "@/lib/regionPlaces";
 import EnName from "../app/EnName";
 
 type Day = { id: string; lodging?: string };
@@ -68,7 +68,7 @@ export default function CapsuleView() {
               {sleep && <span className="hint">ישנו ב{sleep}</span>}
             </header>
             {visited.filter((v) => v.visitedDate === d).map((v) => {
-              const sp = SPOTS.find((x) => x.id === v.id);
+              const sp = savedSpot(v.id, v.snap);
               return sp ? (
                 <div key={v.id} className="cap-visit">
                   <span className="visited-chip">ביקרנו ✓</span>

@@ -6,12 +6,13 @@ import { useRows, useTripCtx } from "@/lib/tripContext";
 import { useOrigin, formatDrive, driveHours } from "@/lib/context";
 import { wazeUrl } from "@/lib/places";
 import { heDate } from "@/lib/time";
-import { SPOTS, CATS, type Spot } from "@/content/sfGuide";
+import { CATS, type Spot } from "@/content/sfGuide";
+import { savedSpot, type SpotSnap } from "@/lib/regionPlaces";
 import Icon from "../app/Icon";
 import EnName from "../app/EnName";
 import PlaceSheet, { SpotImage, type SheetPlace } from "../app/PlaceSheet";
 
-export type SavedRow = { id: string; savedAt?: number; by?: string; note?: string; visited?: boolean; visitedDate?: string | null };
+export type SavedRow = { id: string; savedAt?: number; by?: string; note?: string; visited?: boolean; visitedDate?: string | null; snap?: SpotSnap | null };
 
 function SavedCard({ row, spot, day, onOpen }: { row: SavedRow; spot: Spot; day: string; onOpen: (s: Spot) => void }) {
   const { store, canEdit } = useTripCtx();
@@ -97,7 +98,7 @@ export default function SavedPlaces({ day }: { day: string }) {
   const [sheet, setSheet] = useState<SheetPlace | null>(null);
 
   const list = (rows ?? [])
-    .map((r) => ({ r, spot: SPOTS.find((s) => s.id === r.id) }))
+    .map((r) => ({ r, spot: savedSpot(r.id, r.snap) }))
     .filter((x): x is { r: SavedRow; spot: Spot } => !!x.spot)
     .sort((a, b) => Number(!!a.r.visited) - Number(!!b.r.visited) || (b.r.savedAt ?? 0) - (a.r.savedAt ?? 0));
 
