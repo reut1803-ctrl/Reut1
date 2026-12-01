@@ -100,7 +100,8 @@ function toPlace(r: Raw): RegionPlace | null {
     id: `osm-${r.id}`,
     name: r.name,
     en: r.nameEn ?? r.name,
-    titleEn: r.nameEn && r.nameEn !== r.name ? r.nameEn : r.nameEn ?? undefined,
+    // השם באנגלית מוצג כשורה שנייה רק כשהשם הראשי בעברית
+    titleEn: r.nameEn && r.nameEn !== r.name ? r.nameEn : undefined,
     lat: r.lat,
     lng: r.lng,
     cat: p.kinds.includes("kids") ? "kids" : p.kinds.includes("beach") ? "beach" : p.kinds.includes("nature") ? "nature" : "city",

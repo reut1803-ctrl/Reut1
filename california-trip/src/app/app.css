@@ -684,3 +684,7 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 :root[data-night] .skel { background: rgba(255, 255, 255, 0.05); border-color: var(--h-line); }
 :root[data-night] .skel::after { background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.08) 50%, transparent 70%); }
 @media (prefers-reduced-motion: reduce) { .skel::after, .spot-img--loading::after { animation: none; } }
+/* כפתור נבחר נשאר כהה גם במעבר עכבר / אחרי נגיעה בטלפון (אחרת הטקסט הלבן נעלם על רקע לבן) */
+.chip-btn--on:hover, .chip-btn[aria-pressed="true"]:hover, .chip-btn[aria-selected="true"].chip-btn--on:hover { background: var(--h-ink); color: var(--on-ink); }
+.region-bar .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.region-bar .seg-btn { padding: 8px 4px; font-size: 13px; }
