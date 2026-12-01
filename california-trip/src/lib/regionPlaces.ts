@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { SPOTS, type Interest, type KidsMood, type Spot } from "@/content/sfGuide";
 import { driveHours, type Origin } from "./context";
 import { viaServer } from "./places";
-import { KOSHER_FRIENDLY_BRANDS, nearbyQuery, parseNearby, type NearbyRaw } from "./nearbyQuery";
+import { KOSHER_FRIENDLY_BRANDS, kosherQuery, nearbyQuery, parseNearby, type KosherMode, type NearbyRaw } from "./nearbyQuery";
 
 /** סוג מקום — לסינון */
 export type Kind = "nature" | "beach" | "kids" | "museum" | "views" | "attraction" | "playground" | "kosher" | "shopping" | "library" | "indoorplay";
@@ -77,15 +77,16 @@ type Profile = { kinds: Kind[]; interests: Interest[]; kids: KidsMood[]; indoor:
 
 const KOSHER_TIP = "לוודא תעודת כשרות עדכנית במקום לפני שמזמינים.";
 
-function profileOf(t: Record<string, string>): Profile | null {
+function profileOf(t: Record<string, string>, name = ""): Profile | null {
   const tour = t.tourism, lei = t.leisure, nat = t.natural, hist = t.historic, am = t.amenity, shop = t.shop;
   // כשר — קודם לכל השאר (מסעדה, בית קפה, מאפייה או חנות)
   if (t["diet:kosher"] === "yes" || t["diet:kosher"] === "only" || /kosher/i.test(t.cuisine ?? "")) {
     const type = am === "cafe" ? "בית קפה כשר" : shop === "bakery" ? "מאפייה כשרה" : /sushi/i.test(t.cuisine ?? "") ? "סושי כשר" : shop === "supermarket" || shop === "convenience" || shop === "deli" ? "חנות מוצרים כשרים" : am === "fast_food" ? "אוכל מהיר כשר" : "מסעדה כשרה";
     return { kinds: ["kosher"], interests: ["food"], kids: ["calm"], indoor: true, best: "any", hours: 0.75, why: `${type} באזור — לפי המידע במפה הפתוחה.`, base: 7, typeHe: type, tip: KOSHER_TIP };
   }
-  if (am === "place_of_worship" && t.religion === "jewish") {
-    const chabad = /chabad|lubavitch/i.test(`${t.name} ${t.denomination ?? ""}`);
+  const chabadName = /chabad|lubavitch|חב"ד|חב״ד/i.test(`${name} ${t.denomination ?? ""}`);
+  if ((am === "place_of_worship" && t.religion === "jewish") || chabadName) {
+    const chabad = chabadName;
     return { kinds: ["kosher"], interests: [], kids: [], indoor: true, best: "any", hours: 0.5, why: chabad ? "בית חב״ד — אפשר לשאול שם על אוכל כשר, מניין ושבת באזור." : "בית כנסת — אפשר לשאול שם על אוכל כשר ומניין באזור.", base: 4, typeHe: chabad ? "בית חב״ד" : "בית כנסת", quiet: true };
   }
   if (shop === "supermarket" && t.brand && KOSHER_FRIENDLY_BRANDS.includes(t.brand)) {
@@ -131,7 +132,7 @@ function addressOf(t: Record<string, string>): string | undefined {
 function toPlace(r: Raw): RegionPlace | null {
   // מקומות פרטיים / סגורים לציבור — לא מציגים (בשני המסלולים: דרך השרת ובגיבוי הישיר)
   if (r.tags.access === "private" || r.tags.access === "no") return null;
-  const p = profileOf(r.tags);
+  const p = profileOf(r.tags, `${r.name} ${r.nameEn ?? ""}`);
   if (!p) return null;
   const typeHe = p.typeHe ?? TYPE_HE.find(([test]) => test(r.tags))?.[1];
   const wiki = r.tags.wikipedia?.startsWith("en:") ? r.tags.wikipedia.slice(3) : undefined;
@@ -260,4 +261,33 @@ export function savedSpot(id: string, snap?: SpotSnap | null): Spot | null {
   if (g) return g;
   if (!snap || typeof snap.lat !== "number") return null;
   return { id, ...snap, interests: snap.interests ?? [], kids: snap.kids ?? [] };
+}
+
+// ---------- כשר / חב״ד ברדיוס רחב (למסך "מסעדות כשרות" ו"בית חב״ד") ----------
+
+export type { KosherMode };
+
+export async function fetchKosher(lat: number, lng: number, mode: KosherMode): Promise<RegionPlace[]> {
+  const key = `ks1:${mode}:${lat.toFixed(2)},${lng.toFixed(2)}`;
+  let raw: Raw[] | null = null;
+  try { const c = sessionStorage.getItem(key); if (c) raw = JSON.parse(c); } catch { /* */ }
+  if (!raw) {
+    try { raw = await viaServer<Raw[]>({ action: "kosher", lat, lng, mode }); } catch { raw = null; }
+    if (!raw) {
+      const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(kosherQuery(lat, lng, 60000, mode)), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      if (!res.ok) throw new Error("overpass");
+      const d = (await res.json()) as { elements: Parameters<typeof parseNearby>[0] };
+      raw = parseNearby(d.elements);
+    }
+    try { sessionStorage.setItem(key, JSON.stringify(raw)); } catch { /* */ }
+  }
+  const osm = raw.map(toPlace).filter((p): p is RegionPlace => !!p && p.kinds.includes("kosher"))
+    .filter((p) => (mode === "chabad" ? p.typeHe === "בית חב״ד" : !p.quiet));
+  // מהמדריך: מקומות כשרים מוכרים (למשל Izzy's) — תמיד בפנים
+  const guide = mode === "food"
+    ? SPOTS.filter((g) => g.kindsHint?.includes("kosher")).map((g) => ({ ...g, kinds: ["kosher" as Kind], source: "guide" as const, quality: 8 }))
+    : [];
+  const out = [...guide, ...osm.filter((p) => !guide.some((g) => Math.abs(g.lat - p.lat) < 0.002 && Math.abs(g.lng - p.lng) < 0.002))];
+  const d2 = (p: { lat: number; lng: number }) => (p.lat - lat) ** 2 + ((p.lng - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
+  return out.sort((a, b) => d2(a) - d2(b));
 }

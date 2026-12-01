@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { prefsOf, useRows, useTripCtx } from "@/lib/tripContext";
 import { formatDrive, fromText, jewishCalendar, driveHours, useOrigin, useShabbat, useWeather, type JewishDay, type Origin } from "@/lib/context";
 import LocationBar from "../app/LocationBar";
@@ -9,7 +10,7 @@ import { hoursLines } from "@/lib/details";
 import type { Place } from "@/lib/places";
 import { rank, freeHours, isShabbatNow, type Prefs, type Rec } from "@/lib/recommend";
 import { CATS, INTERESTS, KIDS, type Spot } from "@/content/sfGuide";
-import { DEFAULT_RADIUS, KINDS, QUICK_REGIONS, RADII, savedSpot, snapshotOf, useRegionPlaces, type Kind } from "@/lib/regionPlaces";
+import { DEFAULT_RADIUS, KINDS, QUICK_REGIONS, RADII, fetchKosher, savedSpot, snapshotOf, useRegionPlaces, type Kind, type KosherMode, type RegionPlace } from "@/lib/regionPlaces";
 import type { SavedRow } from "./SavedPlaces";
 import { mapsSearchUrl, wazeUrl } from "@/lib/places";
 import { addDays, heDate, caNow } from "@/lib/time";
@@ -38,7 +39,7 @@ function shortHours(raw?: string) {
   return <>{shown.map((l, i) => <span key={i}>{i > 0 && " · "}<HoursText text={l} /></span>)}{lines.length > 2 && " …"}</>;
 }
 
-function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot, plan?: boolean) => void; from: string }) {
+function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from, km }: { spot: Spot; drive: number; reasons?: string[]; saved: boolean; rank?: number; onOpen: (s: Spot, plan?: boolean) => void; from: string; km?: number }) {
   const { store } = useTripCtx();
   const { user } = useAuth();
   const w = wazeUrl({ lat: spot.lat, lng: spot.lng });
@@ -66,7 +67,7 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot
             <Icon name="heart" />
           </button>
         </div>
-        <span className="spot-meta">{formatDrive(drive)} נסיעה {from} · כ-{spot.hours >= 1 ? `${spot.hours} שע׳` : `${Math.round(spot.hours * 60)} דק׳`} במקום{spot.indoor ? " · מקורה" : ""}</span>
+        <span className="spot-meta">{km != null && `${km < 10 ? km.toFixed(1) : Math.round(km)} ק״מ · `}{formatDrive(drive)} נסיעה {from} · כ-{spot.hours >= 1 ? `${spot.hours} שע׳` : `${Math.round(spot.hours * 60)} דק׳`} במקום{spot.indoor ? " · מקורה" : ""}</span>
         <p className="spot-why">{spot.why}</p>
         {(spot.addr || spot.hoursRaw || spot.hoursNote) && (
           <dl className="spot-facts">
@@ -85,6 +86,106 @@ function SpotCard({ spot, drive, reasons, saved, rank: n, onOpen, from }: { spot
         </div>
       </div>
     </article>
+  );
+}
+
+/** מרחק בקו אווירי (ק״מ) */
+function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+const DRAWER_TEXT: Record<KosherMode, { title: string; sub: string; empty: string; ext: string }> = {
+  food: { title: "מסעדות ובתי קפה כשרים", sub: "מסעדות, בתי קפה, מאפיות וסושי כשר — הקרובים ביותר למעלה", empty: "לא מצאנו מקומות כשרים במפה באזור הזה.", ext: "kosher restaurant" },
+  chabad: { title: "בתי חב״ד באזור", sub: "בתי חב״ד — הקרובים ביותר למעלה", empty: "לא מצאנו בתי חב״ד במפה באזור הזה.", ext: "Chabad" },
+};
+
+/** מסך פנימי (בתוך האתר) — רשימת מקומות כשרים או בתי חב״ד, ממוינת לפי קרבה */
+function KosherDrawer({ mode, origin, from, saved, onOpen, onClose }: { mode: KosherMode | null; origin: Origin; from: string; saved: Set<string>; onOpen: (s: Spot, plan?: boolean) => void; onClose: () => void }) {
+  const [list, setList] = useState<RegionPlace[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // טעינת הרשימה
+  useEffect(() => {
+    if (!mode) return;
+    let off = false;
+    setList(null);
+    setFailed(false);
+    fetchKosher(origin.lat, origin.lng, mode)
+      .then((v) => { if (!off) setList(v); })
+      .catch(() => { if (!off) { setFailed(true); setList([]); } });
+    return () => { off = true; };
+  }, [mode, origin.lat, origin.lng, tries]);
+
+  // פתיחה: נעילת גלילת הדף, כפתור "חזרה" של הטלפון סוגר, ושמירה על נקודת הגלילה
+  useEffect(() => {
+    if (!mode) return;
+    const y = window.scrollY;
+    const root = document.documentElement;
+    root.classList.add("drawer-open");
+    try { history.pushState({ ...(history.state ?? {}), ctDrawer: 1 }, ""); } catch { /* */ }
+    const onPop = () => onCloseRef.current();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !root.classList.contains("sheet-open")) close(); };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("keydown", onKey);
+    closeBtn.current?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("keydown", onKey);
+      root.classList.remove("drawer-open");
+      window.scrollTo(0, y);
+    };
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function close() {
+    // אם פתחנו רשומת היסטוריה — חוזרים אחורה (וזה יסגור את המסך); אחרת סוגרים ישירות
+    if (history.state?.ctDrawer) history.back(); else onCloseRef.current();
+  }
+
+  if (!mode) return null;
+  const t = DRAWER_TEXT[mode];
+  // מוצג מעל הדף (portal) — כדי שאנימציות הגלילה של הדף לא ישפיעו על הכרטיסים בתוכו
+  return createPortal(
+    <div className="drawer-root" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div className="sheet-back" onClick={close} />
+      <div className="sheet drawer">
+        <header className="drawer-head">
+          <div>
+            <h2 id="drawer-title">{mode === "chabad" ? "✡ " : ""}{t.title}</h2>
+            <p className="hint">{t.sub} · {from}</p>
+          </div>
+          <button ref={closeBtn} type="button" className="drawer-x" onClick={close} aria-label="סגירה">×</button>
+        </header>
+        <div className="sheet-body drawer-body">
+          {list === null ? (
+            <>
+              <p className="hint center" role="status"><span className="spinner" aria-hidden="true" /> מחפשים באזור…</p>
+              <div className="skeletons" aria-hidden="true"><div className="skel" /><div className="skel" /></div>
+            </>
+          ) : list.length === 0 ? (
+            <div className="empty glass region-empty">
+              <p><strong>{failed ? "לא הצלחנו לטעון את הרשימה עכשיו (בדקו את החיבור לאינטרנט)." : t.empty}</strong></p>
+              <div className="act-actions">
+                {failed && <button type="button" className="chip-btn chip-btn--dark" onClick={() => setTries((n) => n + 1)}>לנסות שוב</button>}
+                <a className="chip-btn" href={mapsSearchUrl(t.ext, origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">חיפוש נוסף בגוגל מפות ↗</a>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="hint" role="status">{list.length === 1 ? "נמצא מקום אחד" : `נמצאו ${list.length} מקומות`}{mode === "food" ? " · לוודא תעודת כשרות עדכנית בכל מקום" : ""}</p>
+              {list.map((p) => <SpotCard key={p.id} spot={p} drive={driveHours(origin, p)} km={kmBetween(origin, p)} saved={saved.has(p.id)} onOpen={onOpen} from={from} />)}
+            </>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -196,6 +297,7 @@ export default function DiscoverView() {
   const [now, setNow] = useState(Date.now());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sheet, setSheet] = useState<SheetPlace | null>(null);
+  const [drawer, setDrawer] = useState<KosherMode | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const openSpot = (sp: Spot, plan?: boolean) => setSheet({ name: sp.name, enName: sp.titleEn, lat: sp.lat, lng: sp.lng, spot: sp, label: sp.typeHe ?? CATS.find((c) => c.id === sp.cat)?.label, address: sp.addr, plan });
 
@@ -255,6 +357,7 @@ export default function DiscoverView() {
 
   return (
     <div className="stack" ref={listRef}>
+      <KosherDrawer mode={drawer} origin={origin} from={from} saved={saved} onOpen={openSpot} onClose={() => setDrawer(null)} />
       <PlaceSheet place={sheet} origin={origin} onClose={() => setSheet(null)} />
       <Link className="ask-card glass" href="/assistant">
         <span className="chat-avatar"><Icon name="spark" /></span>
@@ -359,8 +462,8 @@ export default function DiscoverView() {
       )}
 
       <div className="act-actions">
-        <a className="chip-btn" href={mapsSearchUrl("kosher restaurant", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">מסעדות כשרות באזור</a>
-        <a className="chip-btn" href={mapsSearchUrl("Chabad", origin.lat, origin.lng)} target="_blank" rel="noopener noreferrer">✡ בית חב״ד באזור</a>
+        <button type="button" className="chip-btn" aria-haspopup="dialog" onClick={() => setDrawer("food")}>מסעדות כשרות באזור</button>
+        <button type="button" className="chip-btn" aria-haspopup="dialog" onClick={() => setDrawer("chabad")}>✡ בית חב״ד באזור</button>
       </div>
 
       <Events />

@@ -698,3 +698,23 @@ body:has(.app) { background: var(--h-bg); overflow: auto; }
 .spot-facts dt .icon { width: 15px; height: 15px; transform: translateY(2px); }
 .spot-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .spot-warn { margin: 0; font-size: 13px; line-height: 1.45; padding: 7px 12px; border-radius: 12px; background: rgba(247, 201, 72, 0.18); color: var(--h-ink); }
+
+/* ---------- מסך פנימי: מסעדות כשרות / בתי חב״ד ---------- */
+:root.drawer-open, :root.drawer-open body { overflow: hidden; }
+.drawer-root { position: fixed; inset: 0; z-index: 1900; }
+.drawer-root .sheet-back { animation: drawer-fade .25s ease-out both; }
+.drawer { height: calc(92svh - env(safe-area-inset-top, 0px)); animation: drawer-up .45s cubic-bezier(.16, 1, .3, 1) both; }
+.drawer-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; border-bottom: 1px solid var(--h-line); }
+.drawer-head h2 { margin: 0; font-size: 21px; font-weight: 800; color: var(--h-ink); }
+.drawer-head .hint { margin: 4px 0 0; }
+.drawer-x { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--h-line); background: var(--surface); color: var(--h-ink); font-size: 26px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.drawer-x:focus-visible { outline: 3px solid var(--paper-yellow); outline-offset: 2px; }
+.drawer-body { flex: 1; min-height: 0; padding-top: 14px; padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
+.drawer-body .spot { flex: none; }
+@keyframes drawer-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer-root .sheet-back { animation: none; } }
+/* במסך הפנימי: בלי תמונה ריקה גדולה — הכרטיסים קומפקטיים */
+.drawer-body .spot-img--none { display: none; }
+.drawer-body .spot-img { max-height: 150px; }
+.drawer-body .spot-open:has(.spot-img--none) .spot-free, .drawer-body .spot-open:has(.spot-img--none) .spot-n { display: none; }

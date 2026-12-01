@@ -29,7 +29,7 @@ nwr${B}["shop"="supermarket"]["brand"~"^(${brands})$"];
 
 /** התגיות שצריך מכל מקום — כדי שהתשובה תהיה קלה */
 export const NEARBY_KEEP = ["tourism", "leisure", "natural", "man_made", "historic", "wikipedia", "wikidata", "website", "fee", "opening_hours", "indoor", "building", "access", "name:he", "name:en",
-  "shop", "amenity", "diet:kosher", "cuisine", "brand", "religion", "denomination", "addr:housenumber", "addr:street", "addr:city"];
+  "shop", "amenity", "office", "diet:kosher", "cuisine", "brand", "religion", "denomination", "addr:housenumber", "addr:street", "addr:city"];
 
 type El = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 export type NearbyRaw = { id: string; name: string; nameEn: string | null; lat: number; lng: number; tags: Record<string, string> };
@@ -48,7 +48,22 @@ export function parseNearby(elements: El[]): NearbyRaw[] {
     const k = `${name.toLowerCase()}|${la.toFixed(2)},${lo.toFixed(2)}`;
     if (seen.has(k)) return [];
     seen.add(k);
-    const tags = Object.fromEntries(Object.entries(t).filter(([key]) => NEARBY_KEEP.includes(key)));
+    const tags = Object.fromEntries(Object.entries(t).filter(([key]) => NEARBY_KEEP.includes(key) || key.startsWith("contact:") || key === "phone"));
     return [{ id: `${el.type}/${el.id}`, name: t["name:he"] || name, nameEn: t["name:en"] || name, lat: la, lng: lo, tags }];
   });
+}
+
+/** כשר / חב״ד ברדיוס רחב (עד ~60 ק״מ — מכסה גם את סן פרנסיסקו מחצי האי) */
+export type KosherMode = "food" | "chabad";
+export function kosherQuery(lat: number, lng: number, radiusM: number, mode: KosherMode): string {
+  const A = `(around:${radiusM},${lat.toFixed(5)},${lng.toFixed(5)})`;
+  return mode === "food"
+    ? `[out:json][timeout:25];(
+nwr${A}["diet:kosher"~"^(yes|only)$"]["name"];
+nwr${A}["cuisine"~"kosher"]["name"];
+);out center tags 150;`
+    : `[out:json][timeout:25];(
+nwr${A}["name"~"chabad|lubavitch",i];
+nwr${A}["amenity"="place_of_worship"]["religion"="jewish"]["denomination"~"chabad|lubavitch|hasidic",i];
+);out center tags 100;`;
 }

@@ -3,7 +3,7 @@
 // מהשרת אפשר להזדהות כראוי, ויש גיבוי אם שירות אחד לא עונה. רק חברי הטיול יכולים להשתמש בו.
 
 import { firebaseConfig } from "@/lib/firebase-config";
-import { nearbyQuery, parseNearby, type NearbyRaw } from "@/lib/nearbyQuery";
+import { kosherQuery, nearbyQuery, parseNearby, type KosherMode, type NearbyRaw } from "@/lib/nearbyQuery";
 import { TRIP_ID } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -149,12 +149,12 @@ async function details(b: { name: string; enName?: string; wiki?: string; lat: n
 
 const nearbyCache = new Map<string, { at: number; v: NearbyRaw[] }>();
 
-async function nearby(lat: number, lng: number, radiusKm: number): Promise<NearbyRaw[]> {
-  const r = Math.round(Math.min(30, Math.max(3, radiusKm)) * 1000);
-  const key = `${lat.toFixed(2)},${lng.toFixed(2)},${r}`;
+async function nearby(lat: number, lng: number, radiusKm: number, mode?: KosherMode): Promise<NearbyRaw[]> {
+  const r = Math.round(Math.min(mode ? 60 : 30, Math.max(3, radiusKm)) * 1000);
+  const key = `${mode ?? "all"}:${lat.toFixed(2)},${lng.toFixed(2)},${r}`;
   const hit = nearbyCache.get(key);
   if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
-  const query = nearbyQuery(lat, lng, r);
+  const query = mode ? kosherQuery(lat, lng, r, mode) : nearbyQuery(lat, lng, r);
   let lastErr: unknown;
   for (const url of OVERPASS) {
     try {
@@ -174,12 +174,15 @@ export async function POST(req: Request) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token || !(await isMember(token))) return fail(401, "not_member");
 
-  let body: { action?: string; q?: string; bbox?: Bbox; kind?: Poi["kind"]; name?: string; enName?: string; wiki?: string; lat?: number; lng?: number; radiusKm?: number };
+  let body: { action?: string; q?: string; bbox?: Bbox; kind?: Poi["kind"]; name?: string; enName?: string; wiki?: string; lat?: number; lng?: number; radiusKm?: number; mode?: string };
   try { body = await req.json(); } catch { return fail(400, "bad_request"); }
 
   try {
     if (body.action === "details" && body.name && typeof body.lat === "number" && typeof body.lng === "number") {
       return ok({ results: await details({ name: body.name.slice(0, 120), enName: body.enName?.slice(0, 120), wiki: body.wiki?.slice(0, 120), lat: body.lat, lng: body.lng }) });
+    }
+    if (body.action === "kosher" && typeof body.lat === "number" && typeof body.lng === "number" && (body.mode === "food" || body.mode === "chabad")) {
+      return ok({ results: await nearby(body.lat, body.lng, 60, body.mode) });
     }
     if (body.action === "nearby" && typeof body.lat === "number" && typeof body.lng === "number") {
       return ok({ results: await nearby(body.lat, body.lng, Number(body.radiusKm) || 15) });
