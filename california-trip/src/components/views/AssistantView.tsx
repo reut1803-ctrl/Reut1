@@ -27,7 +27,7 @@ const ERRORS: Record<string, string> = {
   not_member: "רק מטיילים מחוברים יכולים לשאול. נסו לצאת ולהיכנס שוב.",
   key: "המפתח של העוזרת לא תקין. צריך ליצור מפתח חדש ולהדביק אותו שוב ב-Vercel.",
   credit: "נגמרה היתרה בחשבון של Anthropic. אפשר להוסיף יתרה בעמוד החיוב שלהם.",
-  busy: "העוזרת עמוסה כרגע. נסו שוב בעוד דקה.",
+  busy: "העוזרת עמוסה כרגע, או שנגמרה מכסת השאלות החינמית להיום. נסו שוב בעוד כמה דקות.",
   other: "משהו השתבש. נסו שוב.",
   offline: "אין חיבור לאינטרנט. העוזרת צריכה קליטה.",
 };
@@ -68,17 +68,16 @@ function Rich({ text }: { text: string }) {
 function SetupGuide() {
   return (
     <details className="panel glass setup" open>
-      <summary className="panel-title">איך מחברים את העוזרת (פעם אחת, כ-10 דקות)</summary>
+      <summary className="panel-title">איך מחברים את העוזרת — בחינם (פעם אחת, כ-5 דקות)</summary>
       <ol className="setup-steps">
-        <li>נכנסים ל-<b>console.anthropic.com</b> ונרשמים עם חשבון הגוגל.</li>
-        <li>בתפריט: <b>Billing</b> (חיוב) ← מוסיפים כרטיס אשראי ויתרה התחלתית (5 דולר מספיקים להמון שאלות).</li>
-        <li>מומלץ: <b>Settings ← Limits</b> — מגדירים תקרת הוצאה חודשית, למשל 10 דולר.</li>
-        <li>בתפריט: <b>API Keys</b> ← <b>Create Key</b> ← נותנים שם ״קליפורניה״ ← <b>מעתיקים</b> את המפתח (מתחיל ב-sk-ant).</li>
+        <li>נכנסים ל-<b dir="ltr">aistudio.google.com</b> עם חשבון הגוגל ← בתפריט <b>API Keys</b>.</li>
+        <li>אם כבר יש מפתח ברשימה (כתוב לידו <b>Free tier</b>) — לוחצים על סמל ההעתקה שלידו. אם אין — <b>Create API key</b> ואז מעתיקים.</li>
+        <li><b>לא</b> לוחצים על <b>Set up billing</b> — כך זה נשאר חינם לגמרי.</li>
         <li>ב-<b>vercel.com</b>: הפרויקט ← <b>Settings</b> ← <b>Environment Variables</b>.</li>
-        <li>בשדה Key כותבים <code dir="ltr">ANTHROPIC_API_KEY</code>, ובשדה Value מדביקים את המפתח ← <b>Save</b>.</li>
+        <li>בשדה Key כותבים <code dir="ltr">GEMINI_API_KEY</code>, ובשדה Value מדביקים את המפתח ← <b>Save</b>.</li>
         <li><b>Deployments</b> ← שלוש הנקודות ליד העדכון האחרון ← <b>Redeploy</b>. אחרי דקה — העוזרת עובדת.</li>
       </ol>
-      <p className="hint">את המפתח לא שולחים לאף אחד, גם לא בצ׳אט. הוא נשמר רק ב-Vercel, והאתר בודק שרק אתם שואלים.</p>
+      <p className="hint">את המפתח לא שולחים לאף אחד, גם לא בצ׳אט. הוא נשמר רק ב-Vercel, והאתר בודק שרק אתם שואלים. בגרסה החינמית יש מכסת שאלות יומית; כדאי לא לכתוב לעוזרת פרטים רגישים (דרכון, כרטיס אשראי).</p>
     </details>
   );
 }

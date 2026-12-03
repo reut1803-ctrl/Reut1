@@ -1,9 +1,10 @@
-// העוזרת: שרת קטן שרץ ב-Vercel. המפתח של Anthropic נשמר רק כאן (משתנה סביבה ANTHROPIC_API_KEY)
-// ואף פעם לא נשלח לטלפון. לפני כל שאלה בודקים מול Firebase שהשואל/ת באמת חבר/ה בטיול.
+// העוזרת: שרת קטן שרץ ב-Vercel. המפתח נשמר רק כאן (משתנה סביבה) ואף פעם לא נשלח לטלפון.
+// אם יש GEMINI_API_KEY — עונה Gemini של גוגל (חינם). אחרת, אם יש ANTHROPIC_API_KEY — עונה Claude. לפני כל שאלה בודקים מול Firebase שהשואל/ת באמת חבר/ה בטיול.
 
 import Anthropic from "@anthropic-ai/sdk";
 import { firebaseConfig } from "@/lib/firebase-config";
 import { TRIP_ID } from "@/lib/types";
+import { geminiStream } from "@/lib/server/gemini";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,8 @@ function json(status: number, body: unknown) {
 }
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return json(503, { code: "no_key" });
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!geminiKey && !process.env.ANTHROPIC_API_KEY) return json(503, { code: "no_key" });
 
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -54,8 +56,29 @@ export async function POST(req: Request) {
     { role: "user", content: `${body.context ? `מצב הרגע:\n${body.context.slice(0, 3000)}\n\n` : ""}השאלה: ${question}` },
   ];
 
-  const client = new Anthropic();
   const encoder = new TextEncoder();
+
+  // ---- Gemini (חינם) ----
+  if (geminiKey) {
+    const prompt = typeof messages[messages.length - 1].content === "string" ? (messages[messages.length - 1].content as string) : question;
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (s: string) => controller.enqueue(encoder.encode(s));
+        try {
+          const err = await geminiStream({ key: geminiKey, system: SYSTEM, history, prompt, onText: send, onSearch: () => send("\u0000search\u0000") });
+          if (err) send(`\u0000error:${err}\u0000`);
+        } catch {
+          send("\u0000error:other\u0000");
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+
+  // ---- Claude ----
+  const client = new Anthropic();
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
